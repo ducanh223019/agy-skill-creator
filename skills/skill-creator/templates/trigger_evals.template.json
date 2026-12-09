@@ -1,0 +1,82 @@
+[
+  {
+    "query": "hey can you put together my weekly status update for 2026-03-23 to 2026-03-27? I merged PR #412 and PR #419 in auth-api, still working on Stripe webhook retries, and waiting on ops for Redis creds",
+    "should_trigger": true
+  },
+  {
+    "query": "boss just pinged on Slack asking for our Friday update—here are my raw git commits from Monday to today in C:\\repos\\billing-service, turn them into a short manager-ready report",
+    "should_trigger": true
+  },
+  {
+    "query": "need a weekly report for the backend squad covering Completed, In Progress, Blockers, and Next Week from the bullet notes below (keep it under 400 words so she can read it on mobile)",
+    "should_trigger": true
+  },
+  {
+    "query": "summarize what I shipped this week using these 4 Jira tickets (PROJ-101, PROJ-104, PROJ-108, PROJ-112) so I can paste it into our #eng-weekly channel",
+    "should_trigger": true
+  },
+  {
+    "query": "viet bao cao tuan nay cho sep tu 5 task Jira da xong va 2 PR dang cho review nhe, giu ngan gon thoi",
+    "should_trigger": true
+  },
+  {
+    "query": "turn this messy standup scratchpad from C:\\Users\\anh\\notes\\week13.txt into our standard 4-part weekly engineering update",
+    "should_trigger": true
+  },
+  {
+    "query": "super slammed this week and didn't track much—help me pull together a clean weekly progress update for my director without making stuff up",
+    "should_trigger": true
+  },
+  {
+    "query": "it's Monday morning and I forgot to send my weekly status on Friday; format these git log lines into Done / Doing / Blocked / Next",
+    "should_trigger": true
+  },
+  {
+    "query": "can you compile our sprint week-3 accomplishment summary from these merged pull requests and list what's slipping to next week?",
+    "should_trigger": true
+  },
+  {
+    "query": "draft a quick end-of-week engineering recap for leadership highlighting the checkout latency fix and our current QA staging blocker",
+    "should_trigger": true
+  },
+  {
+    "query": "draft a polite customer email to ACME Corp apologizing for yesterday's 20-minute API outage and explaining our root cause remediation",
+    "should_trigger": false
+  },
+  {
+    "query": "analyze this Q1_sales_export.csv file in my Downloads folder and calculate weekly revenue growth by region with a pivot summary",
+    "should_trigger": false
+  },
+  {
+    "query": "review PR #419 in auth-api for SQL injection risks, missing error handling, and unit test coverage before I merge to main",
+    "should_trigger": false
+  },
+  {
+    "query": "summarize this 45-minute Zoom product architecture meeting transcript into participants, key decisions, and action items with owners",
+    "should_trigger": false
+  },
+  {
+    "query": "create a 10-slide quarterly business review presentation outline for our board meeting next Thursday using these KPI metrics",
+    "should_trigger": false
+  },
+  {
+    "query": "write a conventional commit message for my staged diff in src/middleware/rateLimit.ts following feat/fix/chore rules",
+    "should_trigger": false
+  },
+  {
+    "query": "generate a post-incident root cause analysis (RCA) document for SEV-1 outage #2026-09 with timeline, blast radius, and follow-up tickets",
+    "should_trigger": false
+  },
+  {
+    "query": "write a quarterly OKR self-evaluation essay reflecting on my career growth, mentorship impact, and promotion readiness over the past 6 months",
+    "should_trigger": false
+  },
+  {
+    "query": "debug why our GitHub Actions weekly-release workflow failed on the Docker build step in .github/workflows/release.yml",
+    "should_trigger": false
+  },
+  {
+    "query": "format these raw release changelog commits into public user-facing release notes for v2.4.0 of our mobile app",
+    "should_trigger": false
+  }
+]

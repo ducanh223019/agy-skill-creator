@@ -1,0 +1,27 @@
+{
+  "name": "skill-creator",
+  "displayName": "Antigravity Skill Creator",
+  "version": "2.0.0",
+  "description": "Create, audit, benchmark, iterate, optimize, package, and export Agent Skills for Google Antigravity on Windows. Combines Anthropic's 5-step subagent eval/iteration & description-optimization loop with guided bilingual (EN/VI) creation, Complexity Score, 7 blueprints, 15 anti-patterns, 7D grading, and 5 security checks.",
+  "author": {
+    "name": "Antigravity Skill Creator Contributors"
+  },
+  "license": "Apache-2.0",
+  "keywords": [
+    "antigravity",
+    "agy",
+    "skill-creator",
+    "skills",
+    "benchmark",
+    "evaluation",
+    "windows",
+    "vietnamese",
+    "bilingual"
+  ],
+  "suggestedPrompts": [
+    "Create a new Antigravity skill from my recurring workflow",
+    "Tạo một skill mới cho Antigravity và chạy benchmark kiểm thử",
+    "Audit and benchmark my existing skill with with_skill vs baseline evaluation",
+    "Optimize my skill's trigger description using the 20-query 60/40 holdout loop"
+  ]
+}
