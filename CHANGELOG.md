@@ -5,6 +5,11 @@ All notable changes to `agy-skill-creator` (`skill-creator`) are documented in t
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.1.1] - 2026-12-10
+
+### Changed
+- Official multi-platform open-source release under `ducanh223019/agy-skill-creator` with automated GitHub Releases packaging (`skill-creator.skill` + `SHA256SUMS.txt`), synchronized repository metadata/URLs, cross-OS CI matrix (`windows-latest` & `ubuntu-latest`), and updated `social-preview.png`.
+
 ## [3.1.0] - 2026-12-10
 
 ### Added

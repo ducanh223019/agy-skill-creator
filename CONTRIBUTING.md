@@ -1,6 +1,6 @@
 # Contributing to Antigravity Skill Creator
 
-Thank you for contributing to [`ducanh223019/agy-skill-creator`](https://github.com/ducanh223019/agy-skill-creator) (`v3.1.0`)!
+Thank you for contributing to [`ducanh223019/agy-skill-creator`](https://github.com/ducanh223019/agy-skill-creator) (`v3.1.1`)!
 
 This project follows a **Single Source of Truth** architecture: `skills/skill-creator/SKILL.md` and its `phases/`, `references/`, `scripts/`, and `eval-viewer/` assets are canonical, while root `plugin.json`, `.claude-plugin/`, and `.codex-plugin/` expose platform-specific manifests without duplicating skill content.
 

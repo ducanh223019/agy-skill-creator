@@ -1,6 +1,6 @@
 {
   "name": "skill-creator",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "description": "Create, audit, benchmark, optimize, and package bilingual (EN/VI) Agent Skills with Agent Harness engineering (18 anti-patterns, 7D/security audits), pass^3 subagent benchmarking, HTML Eval Viewer, and 60/40 holdout trigger tuning.",
   "author": {
     "name": "Antigravity Skill Creator Contributors",

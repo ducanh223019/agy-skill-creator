@@ -6,7 +6,7 @@ English | [Tiếng Việt](README.vi.md)
   <p>Bilingual (EN/VI) Agent Skill authoring, <code>pass^3</code> subagent benchmarking, HTML Eval Viewer, and 60/40 trigger optimization for Google Antigravity, Claude Code, and Codex.</p>
 
   [![CI](https://github.com/ducanh223019/agy-skill-creator/actions/workflows/ci.yml/badge.svg)](https://github.com/ducanh223019/agy-skill-creator/actions/workflows/ci.yml)
-  [![Release v3.1.0](https://img.shields.io/badge/release-v3.1.0-D97757)](https://github.com/ducanh223019/agy-skill-creator/releases/tag/v3.1.0)
+  [![Release v3.1.1](https://img.shields.io/badge/release-v3.1.1-D97757)](https://github.com/ducanh223019/agy-skill-creator/releases/tag/v3.1.1)
   [![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-2563EB)](LICENSE)
   [![Platforms](https://img.shields.io/badge/platform-Antigravity%20%C2%B7%20Claude%20Code%20%C2%B7%20Codex-1E293B)](docs/platforms.md)
 </div>
@@ -27,11 +27,11 @@ flowchart LR
 
 ---
 
-## Why `v3.1.0`?
+## Why `v3.1.1`?
 
 Measured across live `agy` CLI and `google-genai` runs against `v2.0.0` (see full methodology and trade-offs in [`docs/benchmarks/v2-vs-v3.md`](docs/benchmarks/v2-vs-v3.md)):
 
-| Metric | `v2.0.0` | `v3.1.0` / `v3` | Impact |
+| Metric | `v2.0.0` | `v3.1.1` / `v3` | Impact |
 |---|---:|---:|---|
 | **10-Point Harness Rubric (`agy`, 6 runs)** | `20 / 30` (`66.7%`) | **`30 / 30` (`100%`)** | `+33.3` pp across CLI, VI & multi-MCP tasks |
 | **Blind Comparator Wins** | `0 / 3` | **`3 / 3`** | Won every randomized blind A/B comparison |
@@ -80,7 +80,7 @@ npx skills add ducanh223019/agy-skill-creator
 <details>
 <summary>Manual &amp; <code>.skill</code> Archive Installation (Global or Workspace Skill)</summary>
 
-Download `skill-creator.skill` from [GitHub Releases (`v3.1.0`)](https://github.com/ducanh223019/agy-skill-creator/releases/tag/v3.1.0), then install globally or into a workspace:
+Download `skill-creator.skill` from [GitHub Releases (`v3.1.1`)](https://github.com/ducanh223019/agy-skill-creator/releases/tag/v3.1.1), then install globally or into a workspace:
 
 **Windows (PowerShell):**
 

@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Suggest an improvement for **agy-skill-creator** (`v3.1.0`).
+        Suggest an improvement for **agy-skill-creator** (`v3.1.1`).
 
   - type: dropdown
     id: area

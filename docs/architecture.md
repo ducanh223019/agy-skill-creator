@@ -1,4 +1,4 @@
-# Architecture & Agent Harness Design (`v3.1.0`)
+# Architecture & Agent Harness Design (`v3.1.1`)
 
 `agy-skill-creator` combines guided skill authoring, static quality/security auditing, subagent benchmarking, and trigger optimization around a **Single-Source-of-Truth** skill layout and **Agent Harness Engineering** principles.
 

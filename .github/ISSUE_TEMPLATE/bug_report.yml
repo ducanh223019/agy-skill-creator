@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you for reporting an issue with **agy-skill-creator** (`v3.1.0`).
+        Thank you for reporting an issue with **agy-skill-creator** (`v3.1.1`).
         Please redact any API keys (`GEMINI_API_KEY`, tokens) or private paths before submitting.
 
   - type: dropdown
@@ -38,8 +38,8 @@ body:
     id: versions
     attributes:
       label: Plugin Version & Python Version
-      description: Output of `python --version` and `plugin.json` version (e.g. `v3.1.0`, `Python 3.12.4`).
-      placeholder: "v3.1.0 / Python 3.12"
+      description: Output of `python --version` and `plugin.json` version (e.g. `v3.1.1`, `Python 3.12.4`).
+      placeholder: "v3.1.1 / Python 3.12"
     validations:
       required: true
 

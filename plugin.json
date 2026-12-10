@@ -1,7 +1,7 @@
 {
   "name": "skill-creator",
   "displayName": "Antigravity Skill Creator",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "description": "Create, audit, benchmark, optimize, and package Agent Skills for Google Antigravity across Windows, macOS, and Linux. Combines Agent Harness engineering (pinned invariants, done conditions, structured errors, 4+1 state files, 18 anti-patterns, 7D/security audits) with independent pass^3 subagent benchmarking, confident-failure detection, HTML Eval Viewer, and 60/40 holdout trigger tuning.",
   "author": {
     "name": "Antigravity Skill Creator Contributors",

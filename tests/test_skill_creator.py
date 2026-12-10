@@ -624,7 +624,7 @@ class TestPackagingAndFreshInstall(unittest.TestCase):
                 )
                 manifest = read_json(plugin_dest / "plugin.json")
                 self.assertEqual(manifest["name"], "skill-creator")
-                self.assertEqual(manifest["version"], "3.1.0")
+                self.assertEqual(manifest["version"], "3.1.1")
                 ok2, errors2, _ = quick_validate.validate_skill(plugin_dest / "skills" / "skill-creator")
                 self.assertTrue(ok2, f"Fresh plugin install failed validation: {errors2}")
 
@@ -1315,7 +1315,7 @@ class TestCLISubprocessAndInstaller(unittest.TestCase):
             self.assertEqual(p_plug.returncode, 0, p_plug.stderr + p_plug.stdout)
             plug_dest = home_dir / ".gemini" / "config" / "plugins" / "skill-creator"
             self.assertTrue((plug_dest / "plugin.json").exists())
-            self.assertEqual(read_json(plug_dest / "plugin.json")["version"], "3.1.0")
+            self.assertEqual(read_json(plug_dest / "plugin.json")["version"], "3.1.1")
             self.assertTrue((plug_dest / "README.md").exists())
             self.assertTrue((plug_dest / "LICENSE").exists())
             self.assertTrue((plug_dest / "skills" / "skill-creator" / "SKILL.md").exists())
@@ -1397,7 +1397,7 @@ class TestCLISubprocessAndInstaller(unittest.TestCase):
             self.assertEqual(p_plug.returncode, 0, p_plug.stderr + p_plug.stdout)
             plug_dest = home_dir / ".gemini" / "config" / "plugins" / "skill-creator"
             self.assertTrue((plug_dest / "plugin.json").exists())
-            self.assertEqual(read_json(plug_dest / "plugin.json")["version"], "3.1.0")
+            self.assertEqual(read_json(plug_dest / "plugin.json")["version"], "3.1.1")
             self.assertTrue((plug_dest / "README.md").exists())
             self.assertTrue((plug_dest / "LICENSE").exists())
             self.assertTrue((plug_dest / "skills" / "skill-creator" / "SKILL.md").exists())
@@ -1706,7 +1706,7 @@ class TestMultiPlatformAndRepoHygiene(unittest.TestCase):
         self.assertTrue(set(plug.keys()).issubset(allowed_keys), f"Disallowed keys in plugin.json: {set(plug.keys()) - allowed_keys}")
         self.assertNotIn("license", plug)
         self.assertNotIn("keywords", plug)
-        self.assertEqual(plug["version"], "3.1.0")
+        self.assertEqual(plug["version"], "3.1.1")
         self.assertEqual(plug["logo"], "assets/logo.svg")
         self.assertIn("agy-skill-creator", plug["homepage"])
         self.assertIn("agy-skill-creator", plug["repository"])
@@ -1717,7 +1717,7 @@ class TestMultiPlatformAndRepoHygiene(unittest.TestCase):
 
         # 2. Claude Code plugin.json & marketplace.json
         claude_plug = read_json(REPO_ROOT / ".claude-plugin" / "plugin.json")
-        self.assertEqual(claude_plug["version"], "3.1.0")
+        self.assertEqual(claude_plug["version"], "3.1.1")
         self.assertEqual(claude_plug["name"], "skill-creator")
         self.assertEqual(claude_plug["license"], "Apache-2.0")
 
@@ -1725,11 +1725,11 @@ class TestMultiPlatformAndRepoHygiene(unittest.TestCase):
         self.assertIsInstance(claude_mkt.get("plugins"), list)
         self.assertGreaterEqual(len(claude_mkt["plugins"]), 1)
         self.assertEqual(claude_mkt["plugins"][0]["source"], "./")
-        self.assertEqual(claude_mkt["plugins"][0]["version"], "3.1.0")
+        self.assertEqual(claude_mkt["plugins"][0]["version"], "3.1.1")
 
         # 3. Codex plugin.json
         codex_plug = read_json(REPO_ROOT / ".codex-plugin" / "plugin.json")
-        self.assertEqual(codex_plug["version"], "3.1.0")
+        self.assertEqual(codex_plug["version"], "3.1.1")
         self.assertEqual(codex_plug["skills"], "./skills/")
         self.assertIsInstance(codex_plug.get("interface"), dict)
 
@@ -1801,7 +1801,7 @@ class TestMultiPlatformAndRepoHygiene(unittest.TestCase):
 
         root_cl = REPO_ROOT / "CHANGELOG.md"
         self.assertTrue(root_cl.exists(), "Root CHANGELOG.md must exist")
-        self.assertIn("[3.1.0]", read_text(root_cl))
+        self.assertIn("[3.1.1]", read_text(root_cl))
         self.assertFalse((SKILL_DIR / "CHANGELOG.md").exists(), "Legacy skills/skill-creator/CHANGELOG.md must be deleted")
 
         docs_dir = REPO_ROOT / "docs"

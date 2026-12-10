@@ -1,4 +1,4 @@
-# CLI & Module Reference (`v3.1.0`)
+# CLI & Module Reference (`v3.1.1`)
 
 Reference for all **19 modules/scripts** under `skills/skill-creator/scripts/` plus `skills/skill-creator/eval-viewer/generate_review.py`.
 

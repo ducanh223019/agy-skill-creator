@@ -6,7 +6,7 @@
   <p>Công cụ thiết kế Agent Skill song ngữ (EN/VI), benchmark subagent <code>pass^3</code>, HTML Eval Viewer và tối ưu mô tả kích hoạt 60/40 cho Google Antigravity, Claude Code và Codex.</p>
 
   [![CI](https://github.com/ducanh223019/agy-skill-creator/actions/workflows/ci.yml/badge.svg)](https://github.com/ducanh223019/agy-skill-creator/actions/workflows/ci.yml)
-  [![Release v3.1.0](https://img.shields.io/badge/release-v3.1.0-D97757)](https://github.com/ducanh223019/agy-skill-creator/releases/tag/v3.1.0)
+  [![Release v3.1.1](https://img.shields.io/badge/release-v3.1.1-D97757)](https://github.com/ducanh223019/agy-skill-creator/releases/tag/v3.1.1)
   [![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-2563EB)](LICENSE)
   [![Platforms](https://img.shields.io/badge/platform-Antigravity%20%C2%B7%20Claude%20Code%20%C2%B7%20Codex-1E293B)](docs/platforms.md)
 </div>
@@ -27,11 +27,11 @@ flowchart LR
 
 ---
 
-## Vì sao chọn `v3.1.0`?
+## Vì sao chọn `v3.1.1`?
 
 Kết quả đo thực nghiệm 100% không mock trên `agy` CLI và `google-genai` đối chiếu với `v2.0.0` (xem phương pháp và các đánh đổi chi tiết tại [`docs/benchmarks/v2-vs-v3.md`](docs/benchmarks/v2-vs-v3.md)):
 
-| Chỉ số | `v2.0.0` | `v3.1.0` / `v3` | Chênh lệch / Tác động |
+| Chỉ số | `v2.0.0` | `v3.1.1` / `v3` | Chênh lệch / Tác động |
 |---|---:|---:|---|
 | **Rubric Harness 10 điểm (`agy`, 6 lượt)** | `20 / 30` (`66.7%`) | **`30 / 30` (`100%`)** | `+33.3` điểm % trên cả 3 bài toán CLI, tiếng Việt &amp; đa MCP |
 | **Blind Comparator Độc lập** | `0 / 3` thắng | **`3 / 3` thắng** | Thắng tuyệt đối cả khi đảo vị trí đánh giá mù |
@@ -80,7 +80,7 @@ npx skills add ducanh223019/agy-skill-creator
 <details>
 <summary>Cài đặt thủ công hoặc từ tệp nén <code>.skill</code> (Global / Workspace)</summary>
 
-Tải `skill-creator.skill` từ [GitHub Releases (`v3.1.0`)](https://github.com/ducanh223019/agy-skill-creator/releases/tag/v3.1.0), sau đó cài đặt ở phạm vi toàn cục hoặc từng workspace:
+Tải `skill-creator.skill` từ [GitHub Releases (`v3.1.1`)](https://github.com/ducanh223019/agy-skill-creator/releases/tag/v3.1.1), sau đó cài đặt ở phạm vi toàn cục hoặc từng workspace:
 
 **Windows (PowerShell):**
 

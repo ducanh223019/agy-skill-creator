@@ -1,7 +1,7 @@
 {
   "name": "skill-creator",
   "description": "Create, audit, benchmark, optimize, and package bilingual (EN/VI) Agent Skills with Agent Harness engineering (18 anti-patterns, 7D/security audits), pass^3 subagent benchmarking, HTML Eval Viewer, and 60/40 holdout trigger tuning.",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "author": {
     "name": "Antigravity Skill Creator Contributors",
     "url": "https://github.com/ducanh223019/agy-skill-creator"

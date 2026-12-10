@@ -1,4 +1,4 @@
-# Getting Started — Your First Benchmarked Skill (`v3.1.0`)
+# Getting Started — Your First Benchmarked Skill (`v3.1.1`)
 
 This tutorial walks you through installing `agy-skill-creator`, verifying your environment, scaffolding a skill, running static validation and security audits, executing a benchmark iteration, reviewing outputs in the HTML Eval Viewer, and packaging a `.skill` archive.
 

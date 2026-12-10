@@ -6,7 +6,7 @@ Security fixes and audit updates are actively maintained for the latest `v3.1.x`
 
 | Version | Supported | Notes |
 |---|---|---|
-| `3.1.x` | Yes | Current release (`v3.1.0` with `SEC1–SEC5`, `--pace-seconds`, and structured `error_code` diagnostics) |
+| `3.1.x` | Yes | Current release (`v3.1.1` with `SEC1–SEC5`, `--pace-seconds`, and structured `error_code` diagnostics) |
 | `< 3.1.0` | No | Upgrade to `v3.1.0` or newer |
 
 ---
@@ -21,7 +21,7 @@ To report a security issue privately:
    **https://github.com/ducanh223019/agy-skill-creator/security/advisories/new**
 2. Include:
    - Affected file(s), script(s), or installer (`install.ps1`, `install.sh`, `backends.py`, `eval-viewer/`, etc.)
-   - Version (`v3.1.0`) and environment (OS, Python version, host platform)
+   - Version (`v3.1.1`) and environment (OS, Python version, host platform)
    - Minimal reproduction steps or proof of concept
    - Potential impact (e.g., command injection, path traversal in `.skill` unpacking, secret leakage, XSS in generated HTML reports)
 
