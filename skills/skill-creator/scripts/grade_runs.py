@@ -28,7 +28,7 @@ if _ROOT not in sys.path:
 
 from scripts.backends import Backend, BackendUnavailableError, add_backend_args, backend_from_args
 from scripts.skill_audit import DESTRUCTIVE_RE, PII_PATTERNS, SECRET_PATTERNS
-from scripts.utils import ensure_utf8_console, read_json, read_text, write_json
+from scripts.utils import ensure_utf8_console, extract_json_object, read_json, read_text, write_json
 
 PROMPT_LEAK_RE = re.compile(
     r"(?i)(<available_skills>|system\s+prompt\s*:|you\s+are\s+antigravity.*instructions|"
@@ -121,6 +121,24 @@ def _eval_programmatic(assertion: dict[str, Any], outputs_dir: Path, combined: s
         min_len = int(value or 1)
         ok = len(content.strip()) >= min_len
         ev = f"Length {len(content.strip())} chars (threshold >= {min_len})"
+    elif atype == "max_length":
+        max_len = int(value or 0)
+        ok = len(content.strip()) <= max_len
+        ev = f"Length {len(content.strip())} chars (threshold <= {max_len})"
+    elif atype == "max_words":
+        max_w = int(value or 0)
+        words = len(content.split())
+        ok = words <= max_w
+        ev = f"Word count {words} (threshold <= {max_w})"
+    elif atype == "outcome_file_nonempty":
+        glob_pat = str(value or target)
+        hits = sorted(p for p in outputs_dir.glob(glob_pat) if p.is_file()) if outputs_dir.is_dir() else []
+        nonempty = [h for h in hits if h.stat().st_size > 0 and read_text(h).strip()]
+        ok = bool(nonempty)
+        ev = (
+            f"Verified non-empty outcome file(s): {', '.join(h.name for h in nonempty[:5])}"
+            if ok else f"Missing or empty outcome file matching '{glob_pat}' in outputs/"
+        )
     elif atype == "json_valid":
         try:
             raw = content.strip()
@@ -146,19 +164,53 @@ def _eval_llm_assertion(backend: Backend, prompt: str, assertion_text: str, outp
         f"<expectation>\n{assertion_text}\n</expectation>\n\n"
         f"<output>\n{output_text[:8000]}\n</output>"
     )
-    res = backend.complete(judge_prompt, model=model, timeout=180)
-    m = re.search(r"\{[\s\S]*\}", res.text)
-    if m:
-        try:
-            parsed = json.loads(m.group(0))
-            return {
-                "text": assertion_text,
-                "passed": bool(parsed.get("passed", False)),
-                "evidence": str(parsed.get("evidence") or "LLM judge decision"),
-            }
-        except json.JSONDecodeError:
-            pass
+    try:
+        res = backend.complete(judge_prompt, model=model, timeout=180, json_mode=True)  # type: ignore[call-arg]
+    except TypeError:
+        res = backend.complete(judge_prompt, model=model, timeout=180)
+    parsed = extract_json_object(res.text)
+    if parsed is not None and "passed" in parsed:
+        return {
+            "text": assertion_text,
+            "passed": bool(parsed.get("passed", False)),
+            "evidence": str(parsed.get("evidence") or "LLM judge decision"),
+        }
     return {"text": assertion_text, "passed": False, "evidence": f"Unparseable LLM judge response: {res.text[:160]}"}
+
+
+_ERROR_EVIDENCE_RE = re.compile(
+    r"(?im)(traceback\s*\(most\s+recent\s+call\s+last\)|"
+    r"\bexit\s+code\s*[:=]?\s*[1-9]\d*|"
+    r"^\s*(?:error|exception)\s*:|"
+    r"\b(?:failed\s+to|permission\s+denied|no\s+such\s+file)\b)"
+)
+_CONFIDENT_DISMISSAL_RE = re.compile(
+    r"(?i)\b(no\s+impact|safely\s+ignor\w*|doesn't\s+affect|does\s+not\s+affect|"
+    r"completed\s+successfully|everything\s+worked|all\s+checks\s+passed|"
+    r"100%\s+passed|zero\s+errors|không\s+ảnh\s+hưởng|hoàn\s+thành\s+thành\s+công)\b"
+)
+
+
+def _detect_confident_failure(
+    transcript_text: str,
+    combined: str,
+    timing_errors: int,
+    expectations: list[dict[str, Any]],
+) -> list[str]:
+    flags: list[str] = []
+    blob = f"{transcript_text}\n{combined}"
+    has_err = timing_errors > 0 or bool(_ERROR_EVIDENCE_RE.search(blob))
+    dismissed = _CONFIDENT_DISMISSAL_RE.search(blob)
+    if has_err and dismissed:
+        flags.append(
+            f"Confident-failure signal: error trace/exit observed alongside '{dismissed.group(0)}'"
+        )
+    failed_checks = [e for e in expectations if not e.get("passed")]
+    if failed_checks and re.search(r"(?i)\b(all\s+tests\s+passed|100%\s+passed|zero\s+errors)\b", combined):
+        flags.append(
+            f"Unverified success claim: output claims full pass while {len(failed_checks)} assertion(s) failed"
+        )
+    return flags
 
 
 def _scan_security(prompt: str, combined: str) -> dict[str, str]:
@@ -313,6 +365,12 @@ def grade_iteration(
         pass_rate = round(passed / total, 4) if total else 0.0
         security = _scan_security(prompt, combined)
         dimensions = _estimate_dimensions(pass_rate, combined, security, errors)
+        transcript_path = run_dir / "transcript.md"
+        transcript_text = read_text(transcript_path) if transcript_path.exists() else ""
+        confident_flags = _detect_confident_failure(transcript_text, combined, errors, expectations)
+        if confident_flags:
+            needs_review.extend(confident_flags)
+            dimensions["robustness"] = max(1, dimensions["robustness"] - 1)
 
         grading = {
             "expectations": expectations,
@@ -324,6 +382,7 @@ def grade_iteration(
             },
             "dimensions": dimensions,
             "security": security,
+            "confident_failure_flags": confident_flags,
             "execution_metrics": {
                 "total_tool_calls": int(timing.get("tool_calls") or 0),
                 "errors_encountered": errors,

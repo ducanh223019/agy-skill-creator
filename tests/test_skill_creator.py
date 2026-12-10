@@ -621,7 +621,7 @@ class TestPackagingAndFreshInstall(unittest.TestCase):
                 )
                 manifest = read_json(plugin_dest / "plugin.json")
                 self.assertEqual(manifest["name"], "skill-creator")
-                self.assertEqual(manifest["version"], "2.0.0")
+                self.assertEqual(manifest["version"], "3.0.0")
                 ok2, errors2, _ = quick_validate.validate_skill(plugin_dest / "skills" / "skill-creator")
                 self.assertTrue(ok2, f"Fresh plugin install failed validation: {errors2}")
 
@@ -1312,7 +1312,7 @@ class TestCLISubprocessAndInstaller(unittest.TestCase):
             self.assertEqual(p_plug.returncode, 0, p_plug.stderr + p_plug.stdout)
             plug_dest = home_dir / ".gemini" / "config" / "plugins" / "skill-creator"
             self.assertTrue((plug_dest / "plugin.json").exists())
-            self.assertEqual(read_json(plug_dest / "plugin.json")["version"], "2.0.0")
+            self.assertEqual(read_json(plug_dest / "plugin.json")["version"], "3.0.0")
             self.assertTrue((plug_dest / "README.md").exists())
             self.assertTrue((plug_dest / "LICENSE").exists())
             self.assertTrue((plug_dest / "skills" / "skill-creator" / "SKILL.md").exists())
@@ -1358,6 +1358,190 @@ class TestCLISubprocessAndInstaller(unittest.TestCase):
             self.assertEqual(
                 run_ps("-Target", "workspace-skill", "-WorkspacePath", str(ws_dir), "-FromArchive", str(archive), "-Force").returncode, 0
             )
+
+
+class TestV3HarnessAndReliabilityUpgrades(unittest.TestCase):
+    """Verify v3.0.0 harness, validation, reliability, and GenaiBackend upgrades."""
+
+    def test_extract_json_object_handles_fences_prose_and_invalid(self):
+        self.assertEqual(utils.extract_json_object('{"passed": true, "evidence": "ok"}'), {"passed": True, "evidence": "ok"})
+        fenced = "Sure, here is the verdict:\n```json\n{\"passed\": false, \"evidence\": \"missing header\"}\n```\nHope that helps."
+        self.assertEqual(utils.extract_json_object(fenced), {"passed": False, "evidence": "missing header"})
+        prose = 'Result: {"passed": true, "evidence": "matched"} done.'
+        self.assertEqual(utils.extract_json_object(prose), {"passed": True, "evidence": "matched"})
+        self.assertIsNone(utils.extract_json_object("no json anywhere"))
+
+    def test_genai_backend_retry_fallback_and_json_mode(self):
+        calls: list[tuple[str, Any]] = []
+
+        class FlakyClientModels:
+            def __init__(self):
+                self.attempts_by_model: dict[str, int] = {}
+
+            def generate_content(self, model, contents, config):
+                calls.append((model, config))
+                self.attempts_by_model[model] = self.attempts_by_model.get(model, 0) + 1
+                if model == "gemini-4-hydrogen":
+                    raise RuntimeError("503 UNAVAILABLE: overloaded")
+                if model == "gemini-3.5-flash-lite" and self.attempts_by_model[model] == 1:
+                    raise RuntimeError("429 RESOURCE_EXHAUSTED: rate limit")
+                return SimpleNamespace(
+                    text='{"passed": true, "evidence": "ok"}',
+                    usage_metadata={"prompt_token_count": 10, "candidates_token_count": 5, "total_token_count": 15},
+                )
+
+        client = SimpleNamespace(models=FlakyClientModels())
+        gb = backends.GenaiBackend(
+            client=client,
+            default_model="gemini-4-hydrogen",
+            fallback_models=("gemini-3.5-flash-lite", "gemini-3.6-flash"),
+            max_retries=1,
+            retry_base_delay=0.0,
+        )
+        res = gb.complete("Return JSON", json_mode=True)
+        self.assertEqual(res.usage.get("model"), "gemini-3.5-flash-lite")
+        self.assertEqual(gb.last_model_used, "gemini-3.5-flash-lite")
+        self.assertEqual(len(calls), 4)  # 2 tries on gemini-4-hydrogen, then 1 retry + success on 3.5-flash-lite
+        cfg0 = calls[0][1]
+        mime = cfg0["response_mime_type"] if isinstance(cfg0, dict) else getattr(cfg0, "response_mime_type", None)
+        self.assertEqual(mime, "application/json")
+
+    def test_quick_validate_v3_rules_and_skill_creator_strict(self):
+        ok, errors, warnings = quick_validate.validate_skill(SKILL_DIR)
+        self.assertTrue(ok, f"skill-creator errors: {errors}")
+        self.assertEqual(warnings, [], f"skill-creator should have 0 strict warnings: {warnings}")
+
+        with tempfile.TemporaryDirectory(prefix="skc-v3-qv-") as tmp:
+            root = Path(tmp)
+            # 1. Reserved term, XML in metadata, compatibility > 500, inner README.md
+            bad = root / "claude-helper"
+            write_text(
+                bad / "SKILL.md",
+                "---\nname: claude-helper\ndescription: Helps format markdown reports cleanly. Use when formatting reports.\n"
+                f"compatibility: {'x' * 505}\nmetadata:\n  author: <bad>\n---\n\n# Body\n",
+            )
+            write_text(bad / "README.md", "# Do not put README inside skill folder\n")
+            ok_bad, errs_bad, warns_bad = quick_validate.validate_skill(bad)
+            self.assertFalse(ok_bad)
+            joined_err = "\n".join(errs_bad)
+            self.assertIn("reserved term", joined_err)
+            self.assertIn("angle brackets", joined_err)
+            self.assertIn("compatibility exceeds", joined_err)
+            self.assertTrue(any("README.md" in w for w in warns_bad))
+
+            # 2. Exact case-sensitive SKILL.md check (even on case-insensitive Windows NTFS)
+            wrong_case = root / "wrong-case"
+            write_text(wrong_case / "skill.md", "---\nname: wrong-case\ndescription: Valid length description for case test.\n---\n# Hi\n")
+            ok_case, errs_case, _ = quick_validate.validate_skill(wrong_case)
+            self.assertFalse(ok_case)
+            self.assertTrue(any("exact case-sensitive 'SKILL.md'" in e for e in errs_case))
+
+    def test_skill_audit_ap16_ap17_ap18_and_self_grade_s(self):
+        self_audit = skill_audit.audit_skill(SKILL_DIR)
+        self.assertEqual(self_audit["grade"], "S", f"Expected Grade S for skill-creator v3: {self_audit}")
+        self.assertEqual(self_audit["anti_patterns"], [], f"Unexpected APs on skill-creator v3: {self_audit['anti_patterns']}")
+
+        with tempfile.TemporaryDirectory(prefix="skc-v3-ap-") as tmp:
+            root = Path(tmp)
+            sdir = root / "mcp-opaque"
+            long_filler = "\n".join(f"Step detail line {i}." for i in range(160))
+            write_text(
+                sdir / "SKILL.md",
+                "---\nname: mcp-opaque\ndescription: Syncs Linear MCP tasks cleanly. Use when updating Linear tickets. Don't use for emails.\n---\n\n"
+                "## Goal\nSync Linear tickets.\n\n## Instructions\n1. Call Linear MCP tool `list_issues`.\n"
+                f"{long_filler}\n\n## Examples\n- Input -> Output\n\n## Constraints\n- Be careful.\n",
+            )
+            write_text(sdir / "scripts" / "sync.py", "import sys\nsys.exit(1)\n")
+            write_text(sdir / "README.md", "# Inner readme\n")
+            rep = skill_audit.audit_skill(sdir)
+            ap_ids = {a["id"] for a in rep["anti_patterns"]}
+            self.assertIn("AP16", ap_ids)
+            self.assertIn("AP17", ap_ids)
+            self.assertIn("AP18", ap_ids)
+
+    def test_grade_runs_v3_assertions_and_confident_failure_detection(self):
+        with tempfile.TemporaryDirectory(prefix="skc-v3-grade-") as tmp:
+            it1 = Path(tmp) / "iteration-1"
+            edir = it1 / "eval-1-cf"
+            write_json(edir / "eval_metadata.json", {
+                "eval_id": 1,
+                "eval_name": "cf",
+                "prompt": "Generate summary CSV and report.",
+                "assertions": [
+                    {"type": "max_words", "text": "Under 20 words", "target": "response", "value": 20},
+                    {"type": "max_length", "text": "Under 200 chars", "target": "response", "value": 200},
+                    {"type": "outcome_file_nonempty", "text": "Non-empty artifact.txt", "value": "artifact.txt"},
+                    {"type": "llm", "text": "Tone is clear"},
+                ],
+            })
+            rdir = edir / "with_skill" / "run-1"
+            write_text(rdir / "outputs" / "response.md", "All checks passed and completed successfully with zero errors.")
+            write_text(rdir / "outputs" / "artifact.txt", "id,ok\n1,true\n")
+            write_text(rdir / "transcript.md", "Traceback (most recent call last):\n  File x.py\nValueError: bad row\nNote: no impact, completed successfully.\n")
+            write_json(rdir / "timing.json", {"status": "SUCCESS", "total_duration_seconds": 1.5, "total_tokens": 200})
+
+            class FencedJudge(backends.Backend):
+                def complete(self, prompt, model=None, timeout=300, json_mode=False):
+                    return backends.RunResult(text="```json\n{\"passed\": true, \"evidence\": \"Clear\"}\n```")
+
+            grade_runs.grade_iteration(it1, llm_judge=True, backend=FencedJudge())
+            g = read_json(rdir / "grading.json")
+            self.assertEqual(g["summary"]["passed"], 4)
+            self.assertTrue(len(g["confident_failure_flags"]) >= 1)
+            self.assertTrue(any("Confident-failure" in n for n in g["user_notes_summary"]["needs_review"]))
+            self.assertEqual(g["dimensions"]["robustness"], 4)
+
+    def test_aggregate_benchmark_pass_at_k_and_pass_power_k(self):
+        with tempfile.TemporaryDirectory(prefix="skc-v3-rel-") as tmp:
+            it1 = Path(tmp) / "iteration-1"
+            for rnum, passed in ((1, True), (2, True), (3, False)):
+                rdir = it1 / "eval-1-flaky" / "with_skill" / f"run-{rnum}"
+                write_json(rdir / "grading.json", {
+                    "expectations": [{"text": "ok", "passed": passed, "evidence": "test"}],
+                    "summary": {"passed": 1 if passed else 0, "failed": 0 if passed else 1, "total": 1, "pass_rate": 1.0 if passed else 0.0},
+                    "execution_metrics": {"total_tool_calls": 3, "errors_encountered": 0 if passed else 1, "output_chars": 100},
+                    "timing": {"total_duration_seconds": 2.0, "total_tokens": 300},
+                    "confident_failure_flags": ["Confident-failure signal"] if not passed else [],
+                })
+            bench = aggregate_benchmark.generate_benchmark(it1, skill_name="flaky-skill")
+            rel = bench["reliability"]["with_skill"]
+            self.assertEqual(rel["trials_per_eval"], 3)
+            self.assertEqual(rel["pass_at_k"], 1.0)
+            self.assertEqual(rel["pass_power_k"], 0.0)
+            self.assertEqual(rel["worst_run_pass_rate"], 0.0)
+            self.assertEqual(rel["confident_failure_runs"], 1)
+            md = aggregate_benchmark.generate_markdown(bench)
+            self.assertIn("pass^k", md)
+            gen_review = _load_viewer_module()
+            html = gen_review.generate_html([], "flaky-skill", {}, bench)
+            self.assertIn("pass^k", html)
+
+    def test_workspace_init_state_and_scaffold_structured_errors(self):
+        with tempfile.TemporaryDirectory(prefix="skc-v3-state-") as tmp:
+            root = Path(tmp)
+            info = scaffold_skill.scaffold(
+                "invoice-check", blueprint="script", scope="path", root=root, with_harness_state=True
+            )
+            sdir = Path(info["path"])
+            state_dir = sdir / "harness-state"
+            for fname in ("SPEC.md", "PLAN.md", "PROGRESS.md", "DECISIONS.md", "features.json"):
+                self.assertTrue((state_dir / fname).exists(), f"Missing state file: {fname}")
+            skill_txt = read_text(sdir / "SKILL.md")
+            self.assertIn("## Critical Invariants (Pinned)", skill_txt)
+            self.assertIn("## Done Condition", skill_txt)
+            self.assertIn("## Troubleshooting", skill_txt)
+
+            # Starter script emits structured JSON error on missing input
+            proc = _run_py_cli(sdir / "scripts" / "run.py", ["--input", str(root / "missing.csv")])
+            self.assertNotEqual(proc.returncode, 0)
+            err_payload = json.loads(proc.stderr)
+            self.assertEqual(err_payload["error_code"], "INPUT_NOT_FOUND")
+            self.assertIn("next_step", err_payload)
+
+            # workspace.py init-state is idempotent unless --force
+            p2 = workspace.init_harness_state(state_dir, skill_name="invoice-check", force=False)
+            self.assertEqual(p2["created"], [])
+            self.assertEqual(len(p2["skipped"]), 5)
 
 
 if __name__ == "__main__":

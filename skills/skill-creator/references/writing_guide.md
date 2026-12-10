@@ -8,13 +8,16 @@ Great skills are engineered like reliable software modules—clear contracts, ti
 
 1. **Layer 1 — Metadata (`name` + `description`)**: Always in context on every turn. Shares the 20k-token budget (`<= 1,024` chars).
 2. **Layer 2 — `SKILL.md` Body**: Loaded when triggered. Keep **< 500 lines** and **< 24,000 bytes** (truncated past 24 KB when preloaded). Target `120–350` lines covering 80% of runs cleanly.
-3. **Layer 3 — Bundled Resources (`references/`, `examples/`, `scripts/`)**: Loaded only on demand. Keep each reference `< 400` lines (`read_file` ceiling is 800 lines / 46,080 bytes). Never tell the agent to read all files—route to the exact file needed.
+3. **Layer 3 — Bundled Resources (`references/`, `examples/`, `scripts/`)**: Loaded only on demand. Keep each reference `< 400` lines (`read_file` ceiling is 800 lines / 46,080 bytes) and **one level deep** from `SKILL.md`. Never tell the agent to read all files—route to the exact file needed.
 
-## 2. Required Anatomy (`Goal`, `Instructions`, `Examples`, `Constraints`)
+## 2. Required Anatomy & Harness Sections
 
 - **`# Goal`**: 1–2 sentences stating *why* the skill exists and the measurable outcome (never copy-paste `description`, avoiding AP12).
+- **`## Critical Invariants (Pinned)`**: Front-load 3–5 non-negotiable rules in the top 60 lines (avoiding AP18) so they survive context compaction.
+- **`## Done Condition`**: One verifiable sentence defining when the task is complete (avoiding AP16).
 - **`# Instructions`**: Numbered steps, explicit branches, verification step, error recovery. Max ~12 top-level steps.
 - **`# Examples`**: At least 2 contrasting, complete examples (happy path + edge/error case).
+- **`## Troubleshooting`**: Concrete recovery steps; for MCP skills, include **MCP isolation** (verify a raw MCP call without the skill before blaming skill instructions).
 - **`# Constraints`**: Priority-tiered boundaries (Security > Operations > Conventions), concise and justified.
 
 ## 3. The 7 Core Writing Principles
@@ -32,8 +35,8 @@ Great skills are engineered like reliable software modules—clear contracts, ti
 | "Optimize" / "Improve" | `Minify JSON`, `Deduplicate by id`, `Trim under 400 words` |
 | "Analyze" | `Classify`, `Measure`, `Decompose`, `Extract fields` |
 
-6. **Explain the Why**: LLMs generalize better when they understand *why* a rule exists (e.g., *"Keep under 350 words because managers read these on mobile"*). Reserve all-caps bans (`NEVER` / `DO NOT`) strictly for irreversible security, secret, or data-loss risks.
-7. **Black-Box Scripts**: When bundling `scripts/*.py`, tell the agent to run `--help` first instead of reading source code into context.
+6. **Explain the Why**: LLMs generalize better when they understand *why* a rule exists (e.g., *"Keep under 350 words because managers read these on mobile"*). Reserve all-caps bans strictly for irreversible security, secret, or data-loss risks.
+7. **Black-Box Scripts & Structured Errors**: When bundling `scripts/*.py`, tell the agent to run `--help` first instead of reading source code, and emit structured JSON error objects (`error_code`, `field`, `expected`, `next_step`) on `stderr` (`AP17`).
 
 ## 4. Explicit Decision Trees & Output Contracts
 

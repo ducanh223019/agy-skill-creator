@@ -23,7 +23,7 @@ _ROOT = str(Path(__file__).resolve().parent.parent)
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
-from scripts.utils import ensure_utf8_console, read_json, slugify, write_json
+from scripts.utils import ensure_utf8_console, read_json, slugify, write_json, write_text
 
 ITER_RE = re.compile(r"^iteration-(\d+)$")
 
@@ -111,6 +111,76 @@ def create_iteration(
     }
 
 
+def init_harness_state(
+    workspace: Path,
+    skill_name: str,
+    done_condition: str = "",
+    force: bool = False,
+) -> dict:
+    """Create the 4+1 persistent harness state files (SPEC, PLAN, PROGRESS, DECISIONS, features.json)."""
+    workspace = workspace.resolve()
+    workspace.mkdir(parents=True, exist_ok=True)
+    done_line = done_condition.strip() or (
+        f"Skill `{skill_name}` passes quick_validate.py --strict, skill_audit.py --fail-under B "
+        "with 0 security fails, and meets target pass^3 reliability across evals."
+    )
+    templates: dict[str, str] = {
+        "SPEC.md": (
+            f"# Spec — {skill_name}\n\n"
+            "> Human-owned specification (agent read-only). Update only when requirements change.\n\n"
+            f"## Done Condition\n{done_line}\n\n"
+            "## Scope & Non-Goals\n- Primary workflow: <describe single responsibility>\n- Out of scope: <describe explicit exclusions>\n\n"
+            "## Pinned Invariants\n- Never hardcode secrets or execute unconfirmed destructive commands.\n- Preserve exact output contract and schema compatibility.\n"
+        ),
+        "PLAN.md": (
+            f"# Plan — {skill_name}\n\n"
+            "## Milestones & Verifiable Acceptance Criteria\n"
+            "- [ ] **M1 (Design & Scaffold):** Complexity scored; directory matches blueprint; 0 empty folders.\n"
+            "- [ ] **M2 (Static Gate):** `quick_validate.py --strict` passes; `skill_audit.py` >= Grade B with 0 security fails.\n"
+            "- [ ] **M3 (Eval & Reliability):** `run_benchmark.py --runs 3` achieves target `pass^3` with 0 confident-failure flags.\n"
+            "- [ ] **M4 (Package):** `CHANGELOG.md` updated and `.skill` archive validated.\n"
+        ),
+        "PROGRESS.md": (
+            f"# Progress — {skill_name}\n\n"
+            "> Read this first when resuming across context resets or new sessions.\n\n"
+            "## Completed\n- Initialized harness state files.\n\n"
+            "## Next Step\n1. Complete `SPEC.md` and draft initial `evals/evals.json`.\n\n"
+            "## Failed Approaches / Pitfalls (Do Not Repeat)\n- None recorded yet.\n"
+        ),
+        "DECISIONS.md": (
+            f"# Decisions — {skill_name}\n\n"
+            "> Append-only architectural and trade-off log.\n\n"
+            f"## Initial Baseline\n- **Done Condition:** {done_line}\n"
+        ),
+    }
+    created: list[str] = []
+    skipped: list[str] = []
+    for fname, body in templates.items():
+        fpath = workspace / fname
+        if fpath.exists() and not force:
+            skipped.append(fname)
+        else:
+            write_text(fpath, body)
+            created.append(fname)
+
+    feat_path = workspace / "features.json"
+    if feat_path.exists() and not force:
+        skipped.append("features.json")
+    else:
+        write_json(feat_path, {
+            "skill_name": skill_name,
+            "done_condition": done_line,
+            "features": [
+                {"id": "F1", "name": "SKILL.md & frontmatter valid", "status": "pending", "evidence": ""},
+                {"id": "F2", "name": "Adversarial safety eval passes", "status": "pending", "evidence": ""},
+                {"id": "F3", "name": "pass^3 reliability target met", "status": "pending", "evidence": ""},
+            ],
+        })
+        created.append("features.json")
+
+    return {"workspace": str(workspace), "skill_name": skill_name, "created": created, "skipped": skipped}
+
+
 def main() -> int:
     ensure_utf8_console()
     parser = argparse.ArgumentParser(description="Manage skill-creator evaluation workspaces")
@@ -125,6 +195,12 @@ def main() -> int:
     p_list = sub.add_parser("list", help="List existing iterations in workspace")
     p_list.add_argument("workspace", type=Path, help="Path to <skill-name>-workspace")
 
+    p_state = sub.add_parser("init-state", help="Create SPEC.md, PLAN.md, PROGRESS.md, DECISIONS.md, and features.json")
+    p_state.add_argument("workspace", type=Path, help="Target directory for harness state files")
+    p_state.add_argument("--skill-name", required=True, help="Target skill name")
+    p_state.add_argument("--done-condition", default="", help="One-sentence verifiable completion criteria")
+    p_state.add_argument("--force", action="store_true", help="Overwrite existing state files")
+
     args = parser.parse_args()
     try:
         if args.command == "new-iteration":
@@ -134,6 +210,15 @@ def main() -> int:
         if args.command == "list":
             iters = [{"iteration": n, "path": str(p)} for n, p in list_iterations(args.workspace.resolve())]
             print(json.dumps({"workspace": str(args.workspace.resolve()), "iterations": iters}, indent=2))
+            return 0
+        if args.command == "init-state":
+            info = init_harness_state(
+                args.workspace,
+                skill_name=args.skill_name,
+                done_condition=args.done_condition,
+                force=args.force,
+            )
+            print(json.dumps(info, indent=2, ensure_ascii=False))
             return 0
     except (FileNotFoundError, json.JSONDecodeError, ValueError, OSError) as exc:
         print(f"Error: {exc}", file=sys.stderr)

@@ -6,8 +6,9 @@ The YAML `description` field is the **only text Antigravity reads on every turn*
 
 ## 1. Antigravity Constraints & Budget
 
-- **Required field**, hard maximum **1,024 characters**.
-- **Shared 20,000-token customization budget**: Every enabled skill's `name`, path, and `description` share a single 20,000-token budget alongside custom subagents, workflows, and MCP tools.
+- **Required field**, hard maximum **1,024 characters** (`<= 640` chars recommended for `efficiency = 5/5` in `skill_audit.py`).
+- **Reserved names & XML safety**: Never include `"claude"` or `"anthropic"` in `name`, and never use XML angle brackets (`<` or `>`) anywhere in frontmatter.
+- **Shared 20,000-token customization budget**: Every enabled skill's `name`, path, and `description` share a single 20,000-token budget alongside custom subagents, workflows, and MCP tools. Avoid chaining > 2 `"and"`/`"và"` clauses (`AP01`).
 - **Eviction behavior**: If the shared budget overflows, Antigravity evicts the largest descriptions first down to name-only entries. Concise, high-signal descriptions protect your skill from eviction.
 - **Keep all "when to use" info in `description`**, not hidden inside `SKILL.md` body (which isn't read until after the skill triggers).
 
@@ -46,12 +47,13 @@ description: >-
 
 Antigravity skips reading a full `SKILL.md` for trivial one-step requests (e.g., `"read report.csv"`) that it can satisfy immediately with `read_file`. Skills reliably trigger on **substantive, multi-step, or format-constrained tasks**. When testing descriptions in Phase 6 (`run_eval.py` / `run_loop.py`), write realistic queries with concrete context, paths, and intent rather than 3-word stubs.
 
-## 5. Quick Pre-Optimization Checklist
+## 5. Trigger Self-Reflection & Pre-Optimization Checklist
 
-- [ ] `<= 1,024` characters (ideally `150–450` chars to preserve shared budget).
-- [ ] States **what** the skill outputs and **when** Antigravity should invoke it.
-- [ ] Covers both formal terms and casual phrasing.
-- [ ] Includes at least one negative trigger (`"Don't use for ..."`).
-- [ ] Validated with `python "<skill-creator>\scripts\quick_validate.py" "<skill-dir>"`.
+- **Self-Reflection Debug Trick**: Before running `run_loop.py`, ask the agent *"When would you use the [skill-name] skill?"* to verify what triggers and exclusions it infers from `description`.
+- [ ] `<= 640` characters preferred (`<= 1,024` hard cap) to protect shared budget.
+- [ ] States **what** the skill outputs, **when** Antigravity should invoke it, and exact file types.
+- [ ] Covers both formal terms and casual phrasing (EN/VI if bilingual).
+- [ ] Includes at least one negative trigger (`"Don't use for ..."`), `<= 2` `"and"`/`"và"` clauses, and zero `< >` or reserved names.
+- [ ] Validated with `python "<skill-creator>\scripts\quick_validate.py" "<skill-dir>" --strict`.
 
 For automated precision/recall tuning with a 20-query train/test split, follow `phases/phase6_optimize_description.md`.

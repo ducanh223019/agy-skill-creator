@@ -6,10 +6,11 @@ Run this phase **after** the skill's instructions and outputs are in good shape.
 
 ## 1. How Skill Triggering Works in Antigravity
 
-- On every turn, Antigravity sees `name`, path, and `description` of every active skill inside its shared **20,000-token customization budget** (also shared with subagents, workflows, and MCP tools).
-- **Under-triggering risk**: Agents often skip skills for tasks they try to solve directly unless the `description` clearly names both user intents and concrete phrasing (formal + casual).
+- **On every turn**, Antigravity sees `name`, path, and `description` of every active skill inside its shared **20,000-token customization budget** (also shared with subagents, workflows, and MCP tools).
+- **Concurrent skill pack hygiene**: Evaluating/running **> 20–50 concurrently enabled skills** degrades routing accuracy and latency—bundle related workflows into packs or disable unused skills.
+- **Under-triggering & Self-Reflection Debug**: Ask the agent *"When would you use the [skill-name] skill?"*—it will quote/interpret your `description` directly so you can spot missing formal/casual cues or file extensions.
 - **Over-triggering risk**: Vague keywords pull in the wrong skill and waste budget. Include concise **negative triggers** (`"Don't use for ..."`).
-- **Simple vs. substantive queries**: Agents ignore skills for trivial one-step requests (e.g., "read this file") even when keywords match. Your test queries must be realistic, multi-step, or specialized enough that consulting a skill genuinely helps.
+- **Target benchmark**: Aim for **>= 90% trigger accuracy** across 10–20 realistic positive + near-miss negative queries (`runs-per-query 3`).
 
 ## 2. Draft 20 Trigger Eval Queries
 

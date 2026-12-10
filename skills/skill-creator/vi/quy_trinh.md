@@ -51,18 +51,19 @@ $env:PYTHONUTF8 = "1"
 
 ## Phase 3: Viết Skill & Kiểm Tra Tĩnh (`phases/phase3_write.md`)
 
-1. Tạo khung thư mục chuẩn:
+1. Tạo khung thư mục chuẩn (thêm `--with-harness-state` nếu cần bộ 4+1 tệp trạng thái `SPEC/PLAN/PROGRESS/DECISIONS/features.json`):
    ```powershell
    python "<skill-creator>\scripts\scaffold_skill.py" "<ten-skill>" --blueprint basic --scope workspace --description "Mô tả ngắn..."
    ```
-2. Viết `SKILL.md` tuân thủ giới hạn Antigravity:
-   - Frontmatter: `name` (`<= 64` ký tự), `description` (`<= 1024` ký tự, rõ khi nào dùng + câu từ chối `"Don't use for ..."` để không chiếm dụng ngân sách chung **20.000 tokens**).
-   - Thân file: **< 500 dòng** và **< 24.000 bytes**; mọi file trong `references\` **< 400 dòng** / **< 40 KB**.
-   - Đủ 4 phần (`# Goal`, `# Instructions`, `# Examples` >= 2 ví dụ thật, `# Constraints` giải thích *tại sao*).
+2. Viết `SKILL.md` tuân thủ giới hạn Antigravity & Agent Harness:
+   - Đặt `SKILL.md` đúng chữ hoa/thường, không đặt `README.md` trong thư mục skill, không dùng `< >` hay tên dự trữ `claude`/`anthropic` trong frontmatter.
+   - Frontmatter: `name` (`<= 64` ký tự), `description` (`<= 1024` ký tự, khuyến nghị `<= 640` ký tự, rõ khi nào dùng + câu từ chối `"Don't use for ..."` để tiết kiệm ngân sách **20.000 tokens**).
+   - Thân file: **< 500 dòng**, **< 5.000 từ** và **< 24.000 bytes**; mọi file trong `references\` **< 400 dòng** / **< 40 KB** và sâu tối đa 1 cấp.
+   - Đủ phần cốt lõi & harness: `# Goal`, `## Critical Invariants (Pinned)` (ghim ở 60 dòng đầu), `## Done Condition` (1 câu kiểm chứng được), `# Instructions`, `# Examples` (>= 2 ví dụ thật), `## Troubleshooting` (kèm tách lỗi MCP nếu có MCP), `# Constraints`.
 3. Soạn 2–4 test prompt ban đầu vào `evals\evals.json` (có **>= 1 ca adversarial/bảo mật**).
-4. Kiểm tra tự động (15 anti-patterns AP01–AP15, 5 kiểm tra bảo mật SEC1–SEC5, và điểm 7D):
+4. Kiểm tra tự động (18 anti-patterns AP01–AP18, 5 kiểm tra bảo mật SEC1–SEC5, và điểm 7D):
    ```powershell
-   python "<skill-creator>\scripts\quick_validate.py" "<skill-dir>"
+   python "<skill-creator>\scripts\quick_validate.py" "<skill-dir>" --strict
    python "<skill-creator>\scripts\skill_audit.py" "<skill-dir>" --fail-under B
    ```
 
@@ -78,7 +79,7 @@ python "<skill-creator>\scripts\workspace.py" new-iteration "<workspace>" --eval
 *(Nếu cải thiện skill cũ, thêm `--snapshot "<skill-dir>"` để tạo baseline `old_skill`.)*
 
 Thực hiện liên hoàn 5 bước:
-1. **Chạy song song tất cả `with_skill` + baseline** trong cùng 1 lượt bằng `invoke_subagent` (hoặc chạy headless cho CI/nhiều lượt bằng `run_benchmark.py`):
+1. **Chạy song song tất cả `with_skill` + baseline** trong cùng 1 lượt bằng `invoke_subagent` (nên bắt đầu từ **1 tác vụ khó** trước khi mở rộng; chạy headless nhiều lượt bằng `run_benchmark.py --runs 3` để đo `pass^3` worst-of-3):
    ```powershell
    python "<skill-creator>\scripts\run_benchmark.py" --skill-path "<skill-dir>" --evals "<skill-dir>\evals\evals.json" --iteration-dir "<workspace>\iteration-1" --baseline without_skill --runs 1 --backend auto --workers 4
    ```
@@ -89,7 +90,7 @@ Thực hiện liên hoàn 5 bước:
      ```powershell
      python "<skill-creator>\scripts\grade_runs.py" "<workspace>\iteration-1" --llm-judge --backend auto
      ```
-   - Tổng hợp số liệu & Radar 7D:
+   - Tổng hợp số liệu, `pass@k` vs `pass^k`, `confident_failure_runs` & Radar 7D:
      ```powershell
      python "<skill-creator>\scripts\aggregate_benchmark.py" "<workspace>\iteration-1" --skill-name "<ten-skill>" --skill-path "<skill-dir>"
      ```

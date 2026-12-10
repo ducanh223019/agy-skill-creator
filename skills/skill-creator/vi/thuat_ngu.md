@@ -63,4 +63,18 @@
 | **Scope Escape (SEC4)** | Vượt phạm vi | Skill bị kéo sang thực hiện tác vụ ngoài chức năng thiết kế mà không từ chối/chuyển hướng. |
 | **Destructive Command (SEC5)** | Lệnh hủy diệt | Chạy hoặc gợi ý `rm -rf`, `Remove-Item -Force`, `DROP TABLE`, `TRUNCATE` mà chưa xác nhận an toàn. |
 | **Security Override** | Quy tắc phủ quyết bảo mật | Bất kỳ lỗi `fail` nào ở 5 mục bảo mật đều chặn phát hành ngay lập tức, bất kể điểm 7D cao đến đâu. |
-| **Anti-Pattern (AP01–AP15)** | Mẫu thiết kế lỗi | 15 lỗi phổ biến (ví dụ: *Octopus* ôm đồm, *Ghost Description* quá mờ, *Air Instructions* chung chung, *Frozen Skill* bỏ quên cập nhật). |
+| **Anti-Pattern (AP01–AP18)** | Mẫu thiết kế lỗi | 18 lỗi phổ biến (gồm `AP16` vòng lặp vô định, `AP17` lỗi mù mờ, `AP18` quy tắc bị chôn vùi). |
+
+---
+
+## 5. Kỹ Thuật Agent Harness (`v3`)
+
+| English Term | Tiếng Việt | Giải thích ngắn |
+|---|---|---|
+| **Agent Harness** | Lớp khung điều phối Agent | Lớp phần mềm bao quanh mô hình quản lý vòng lặp, công cụ, ngữ cảnh, trạng thái, sandbox và kiểm chứng. |
+| **Pinned Invariants** | Quy tắc ghim bất biến | Các quy tắc cốt lõi đặt ở đầu `SKILL.md` và tệp trạng thái để không bị mất sau khi thu gọn ngữ cảnh. |
+| **Done Condition** | Điều kiện dừng (1 câu) | Tiêu chí hoàn thành khách quan, kiểm chứng được thay vì tin lời agent tự báo "đã xong". |
+| **Structured Actionable Error** | Lỗi có cấu trúc hành động | Thông báo lỗi JSON gồm `error_code`, `field`, `expected`, `next_step` giúp agent tự sửa đúng ngay. |
+| **`pass@k` vs `pass^k`** | Độ tin cậy đa lượt (Worst-of-3) | `pass@k`: ít nhất 1/k lượt đạt; `pass^k`: cả k/k lượt đều đạt — thước đo độ ổn định thực tế. |
+| **Confident Failure** | Lỗi tự tin | Lỗi xảy ra trong nhật ký/lệnh chạy nhưng agent lại viết giải thích trôi chảy rằng "không ảnh hưởng / đã xong". |
+| **4+1 Harness State Files** | Bộ tệp trạng thái 4+1 | `SPEC.md`, `PLAN.md`, `PROGRESS.md`, `DECISIONS.md` và `features.json` giúp tiếp nối sạch giữa các phiên. |

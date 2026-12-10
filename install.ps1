@@ -43,7 +43,7 @@ function Fail-Install {
 
 function Copy-FilteredTree {
     param([string]$Source, [string]$Destination)
-    $excludeNames = @(".git", "__pycache__", "tests", "dist", "docs", ".gitignore", ".pytest_cache", "node_modules")
+    $excludeNames = @(".git", "__pycache__", "tests", "dist", "docs", ".gitignore", ".pytest_cache", "node_modules", ".context-pilot")
     New-Item -ItemType Directory -Force -Path $Destination | Out-Null
     $srcResolved = (Resolve-Path $Source).Path.TrimEnd('\')
     Get-ChildItem -Path $srcResolved -Recurse -Force | ForEach-Object {

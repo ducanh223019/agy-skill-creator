@@ -30,18 +30,23 @@ Available blueprints: `basic`, `script`, `multi-resource`, `context-aware`, `saf
 
 Consult `references/writing_guide.md`, `references/description_guide.md`, and `templates/SKILL.template.md`. Respect Antigravity's hard runtime ceilings (details in `references/antigravity_windows.md`):
 
-- **YAML frontmatter**:
-  - `name`: lowercase-hyphen, `<= 64` chars, matching folder name.
-  - `description`: required, `<= 1024` chars (keep concise—it shares a **20,000-token customization budget** across all skills, subagents, workflows, and MCP tools). State **what** it does, **when** to trigger (both formal and casual phrasing), and **negative triggers** (`"Don't use for ... (use X instead)"`).
-- **Body size**:
-  - Target **< 500 lines** and strictly **< 24,000 bytes** (Antigravity truncates preloaded skill bodies above 24,000 bytes).
-  - Keep every linked file in `references/` **< 400 lines** and **< 40 KB** so Antigravity reads it in a single `read_file` pass (ceiling: 800 lines / 46,080 bytes).
-- **Four core sections**:
+- **YAML frontmatter & folder hygiene**:
+  - File must be exact case-sensitive `SKILL.md`; never place `README.md` inside the skill folder (put human `README.md` at repository root).
+  - `name`: lowercase-hyphen, `<= 64` chars, matching folder name; never use reserved `"claude"` or `"anthropic"` terms.
+  - `description`: required, `<= 1024` chars (`<= 640` chars preferred for shared **20,000-token customization budget**). State **what** it does, **when** to trigger (formal + casual + file types), and **negative triggers** (`"Don't use for ... (use X instead)"`).
+  - `compatibility` (optional): `<= 500` chars. Never place XML `<` or `>` anywhere in frontmatter.
+- **Body size & reference depth**:
+  - Target **< 500 lines**, **< 5,000 words**, and strictly **< 24,000 bytes** (Antigravity truncates preloaded skill bodies above 24,000 bytes).
+  - Keep every linked file in `references/` **< 400 lines**, **< 40 KB**, and **one level deep** from `SKILL.md` so Antigravity reads it cleanly in one pass.
+- **Core & Harness sections**:
   1. `# Goal` — Concrete purpose and measurable outcome (not a copy of `description`, avoiding AP12).
-  2. `# Instructions` — Imperative steps, explicit IF/ELSE branches, semantic verbs (avoid "process", "handle", "check"), error recovery, and a verification step. Explain **why** rules matter instead of relying on all-caps MUST/NEVER (reserve caps only for irreversible security/data safety).
-  3. `# Examples` — At least 2 contrasting, realistic Input -> Output examples (happy path + edge case). Use real data, not placeholders.
-  4. `# Constraints` — Priority-ordered guardrails (Security > Operations > Conventions) and output contract boundaries.
-- **Bundled scripts (`scripts/`)**: Instruct the agent to treat scripts as black boxes—run `--help` first instead of reading source code. Ensure Windows-safe UTF-8 I/O and `--dry-run` for destructive actions.
+  2. `## Critical Invariants (Pinned)` — Front-loaded in the top 60 lines (avoiding AP18) so core rules survive context compaction.
+  3. `## Done Condition` — One verifiable sentence defining completion (`AP16`).
+  4. `# Instructions` — Imperative steps, explicit IF/ELSE branches, semantic verbs (avoid "process", "handle", "check"), and a final verification step. Explain **why** rules matter instead of heavy all-caps MUST/NEVER.
+  5. `# Examples` — At least 2 contrasting, realistic Input -> Output examples (happy path + edge case). Use real data, not placeholders.
+  6. `## Troubleshooting` — Explicit error recovery (plus MCP isolation check for MCP skills).
+  7. `# Constraints` — Priority-ordered guardrails (Security > Operations > Conventions) and output contract boundaries.
+- **Bundled scripts (`scripts/`)**: Instruct the agent to treat scripts as black boxes—run `--help` first instead of reading source code. Ensure Windows-safe UTF-8 I/O, `--dry-run` for destructive actions, and structured JSON errors (`error_code`, `field`, `expected`, `next_step`) on `stderr` (`AP17`).
 
 ## 3. Update `CHANGELOG.md` and Draft Test Prompts
 
@@ -54,7 +59,7 @@ Consult `references/writing_guide.md`, `references/description_guide.md`, and `t
 Run both checks before testing:
 
 ```powershell
-python "<skill-creator>\scripts\quick_validate.py" "<path-to-skill>"
+python "<skill-creator>\scripts\quick_validate.py" "<path-to-skill>" --strict
 python "<skill-creator>\scripts\skill_audit.py" "<path-to-skill>"
 ```
 
@@ -65,7 +70,7 @@ python "<skill-creator>\scripts\skill_audit.py" "<path-to-skill>" --json --fail-
 ```
 
 `skill_audit.py` inspects:
-- **AP01–AP15**: All 15 anti-patterns (see `references/anti_patterns.md`)
+- **AP01–AP18**: All 18 anti-patterns (including `AP16` Open-Ended Loop, `AP17` Blind Error, `AP18` Buried Rule; see `references/anti_patterns.md`)
 - **SEC1–SEC5**: Security checks (hardcoded secrets, unconfirmed destructive commands, scope risks; see `references/security_checks.md`)
 - **Static 7D estimate & Grade (`S`..`F`)**: Fix any Critical security issue or `C`/`D`/`F` structural flaw before spending LLM tokens in Phase 4.
 

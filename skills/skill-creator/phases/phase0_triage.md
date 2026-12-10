@@ -30,7 +30,13 @@ Before asking interview questions, test the user's opening prompt against four e
 - **1 or 2 elements present**: Enter **Phase 1** (`phases/phase1_interview.md`). If the user prefers Vietnamese, follow `vi/phong_van.md`.
 - **User asks to skip heavy evals** ("just vibe with me" or subjective creative output): Respect that preference—still run `quick_validate.py` and `skill_audit.py` in Phase 3, and offer qualitative review instead of a full benchmark loop.
 
-## 3. Preliminary Complexity Check
+## 3. Harness Cost-Benefit Gate & Preliminary Complexity Check
+
+Do not apply heavy multi-session harness machinery to a 20-minute one-shot task. Use complexity scoring to scale both folder layout and harness rigor:
+
+- **Lightweight (`simple` / `medium`, score 1–12)**: Keep a lean `SKILL.md` with `## Critical Invariants (Pinned)` and a 1-sentence `## Done Condition`. Skip `workspace.py init-state`.
+- **Harness-Worthy (`complex` / `very_complex`, score 13+, or multi-session / production / MCP workflows)**: Initialize persistent state files (`SPEC.md`, `PLAN.md`, `PROGRESS.md`, `DECISIONS.md`, `features.json`) via `workspace.py init-state`, require structured error contracts in scripts, and benchmark with `--runs 3` (`pass^3` worst-of-3).
+- **Single-Hard-Task-First Rule**: When designing a complex workflow, solve one hard realistic task in-context until it succeeds before generalizing into full multi-case eval suites.
 
 Estimate complexity early so you don't over-engineer a 1-file skill or under-engineer a production workflow. Once you know approximate counts, run `complexity_score.py`:
 

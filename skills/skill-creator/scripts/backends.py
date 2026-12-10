@@ -13,11 +13,13 @@ Design goals
 
 Environment variables
 ---------------------
-SKILL_CREATOR_BACKEND      auto | agy | genai (default auto)
-SKILL_CREATOR_AGY_PATH     explicit path to the agy executable
-SKILL_CREATOR_AGY_ARGS     extra args appended to every agy call (e.g. "--sandbox")
-SKILL_CREATOR_GENAI_MODEL  default Gemini model for the genai backend
-GEMINI_API_KEY / GOOGLE_API_KEY   API key for the genai backend
+SKILL_CREATOR_BACKEND               auto | agy | genai (default auto)
+SKILL_CREATOR_AGY_PATH              explicit path to the agy executable
+SKILL_CREATOR_AGY_ARGS              extra args appended to every agy call (e.g. "--sandbox")
+SKILL_CREATOR_GENAI_MODEL           default Gemini model for the genai backend
+SKILL_CREATOR_GENAI_FALLBACK_MODELS comma-separated fallback models on 404/429/503
+SKILL_CREATOR_GENAI_MAX_RETRIES     retries per model on transient 429/503 errors (default 2)
+GEMINI_API_KEY / GOOGLE_API_KEY     API key for the genai backend
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ from __future__ import annotations
 import json
 import os
 import queue
+import random
 import shlex
 import shutil
 import subprocess
@@ -40,6 +43,11 @@ from scripts.utils import make_clean_name, parse_skill_md, read_text, write_text
 
 IS_WINDOWS = os.name == "nt"
 DEFAULT_GENAI_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_GENAI_FALLBACK_MODELS = (
+    "gemini-3.5-flash-lite",
+    "gemini-3.6-flash",
+    "gemini-3.7-flash",
+)
 _PROJECT_ROOT_LOCK = threading.Lock()
 _AGY_COPY_IGNORE = shutil.ignore_patterns(
     "*-workspace", "__pycache__", ".git", "evals", "dist", ".pytest_cache", "node_modules"
@@ -488,22 +496,67 @@ def genai_importable() -> bool:
         return False
 
 
+def _parse_fallback_models() -> tuple[str, ...]:
+    raw = os.environ.get("SKILL_CREATOR_GENAI_FALLBACK_MODELS", "").strip()
+    if raw:
+        items = [m.strip() for m in raw.split(",") if m.strip()]
+        if items:
+            return tuple(items)
+    return DEFAULT_GENAI_FALLBACK_MODELS
+
+
+def _parse_max_retries() -> int:
+    raw = os.environ.get("SKILL_CREATOR_GENAI_MAX_RETRIES", "").strip()
+    if raw.isdigit():
+        return int(raw)
+    return 2
+
+
+def _is_transient_genai_error(exc: Exception) -> bool:
+    msg = f"{type(exc).__name__} {exc}".lower()
+    return any(tok in msg for tok in ("503", "429", "unavailable", "resource_exhausted", "overloaded", "rate limit", "timed out", "timeout"))
+
+
+def _is_model_unavailable_error(exc: Exception) -> bool:
+    msg = f"{type(exc).__name__} {exc}".lower()
+    return any(tok in msg for tok in ("404", "not_found", "not found for api version", "not supported for generatecontent"))
+
+
 class GenaiBackend(Backend):
     """Gemini API approximation of Antigravity's skill routing.
 
     The model sees an Antigravity-style ``available skills`` list and
     ``read_skill`` / ``view_file`` / ``run_command`` tools; a trigger is the
-    first function call targeting the probe skill.
+    first function call targeting the probe skill. Supports transient 429/503
+    retries, ordered model fallbacks, and JSON response mode.
     """
 
     name = "genai"
 
-    def __init__(self, client: Any = None, default_model: str | None = None):
+    def __init__(
+        self,
+        client: Any = None,
+        default_model: str | None = None,
+        fallback_models: tuple[str, ...] | list[str] | None = None,
+        max_retries: int | None = None,
+        retry_base_delay: float = 1.0,
+    ):
+        injected_client = client is not None
         if client is None:
             from google import genai  # type: ignore
             client = genai.Client(api_key=_genai_api_key())
         self.client = client
         self.default_model = default_model or os.environ.get("SKILL_CREATOR_GENAI_MODEL") or DEFAULT_GENAI_MODEL
+        if fallback_models is not None:
+            self.fallback_models = tuple(fallback_models)
+        else:
+            self.fallback_models = () if injected_client else _parse_fallback_models()
+        if max_retries is not None:
+            self.max_retries = max(0, int(max_retries))
+        else:
+            self.max_retries = 0 if injected_client else _parse_max_retries()
+        self.retry_base_delay = max(0.0, float(retry_base_delay))
+        self.last_model_used: str | None = None
 
     def _types(self):
         try:
@@ -512,7 +565,7 @@ class GenaiBackend(Backend):
         except Exception:
             return None
 
-    def _config(self, system: str | None = None, tools: list[dict] | None = None) -> Any:
+    def _config(self, system: str | None = None, tools: list[dict] | None = None, json_mode: bool = False) -> Any:
         types = self._types()
         if types is None:  # mocked client in tests
             cfg: dict[str, Any] = {}
@@ -520,6 +573,8 @@ class GenaiBackend(Backend):
                 cfg["system_instruction"] = system
             if tools:
                 cfg["tools"] = [{"function_declarations": tools}]
+            elif json_mode:
+                cfg["response_mime_type"] = "application/json"
             return cfg
         kwargs: dict[str, Any] = {}
         if system:
@@ -527,29 +582,64 @@ class GenaiBackend(Backend):
         if tools:
             kwargs["tools"] = [types.Tool(function_declarations=[types.FunctionDeclaration(**t) for t in tools])]
             kwargs["automatic_function_calling"] = types.AutomaticFunctionCallingConfig(disable=True)
+        elif json_mode:
+            kwargs["response_mime_type"] = "application/json"
         return types.GenerateContentConfig(**kwargs)
 
     @staticmethod
-    def _usage(resp: Any) -> dict[str, Any]:
+    def _usage(resp: Any, model_used: str | None = None) -> dict[str, Any]:
         meta = getattr(resp, "usage_metadata", None)
         if meta is None:
-            return {}
+            return {"model": model_used} if model_used else {}
         get = (lambda k: meta.get(k)) if isinstance(meta, dict) else (lambda k: getattr(meta, k, None))
-        return {
+        out = {
             "input_tokens": get("prompt_token_count"),
             "output_tokens": get("candidates_token_count"),
             "thinking_tokens": get("thoughts_token_count"),
             "total_tokens": get("total_token_count"),
         }
+        if model_used:
+            out["model"] = model_used
+        return out
 
     def _generate(self, model: str | None, contents: str, config: Any) -> tuple[Any, float]:
-        start = time.monotonic()
-        resp = self.client.models.generate_content(model=model or self.default_model, contents=contents, config=config)
-        return resp, round(time.monotonic() - start, 3)
+        primary = model or self.default_model
+        candidates: list[str] = [primary]
+        for fb in self.fallback_models:
+            if fb and fb not in candidates:
+                candidates.append(fb)
 
-    def complete(self, prompt, model=None, timeout=300) -> RunResult:
-        resp, dur = self._generate(model, prompt, self._config())
-        return RunResult(text=getattr(resp, "text", "") or "", duration_seconds=dur, usage=self._usage(resp))
+        start = time.monotonic()
+        last_exc: Exception | None = None
+        for idx, cand in enumerate(candidates):
+            has_next = idx < len(candidates) - 1
+            for attempt in range(self.max_retries + 1):
+                try:
+                    resp = self.client.models.generate_content(model=cand, contents=contents, config=config)
+                    self.last_model_used = cand
+                    return resp, round(time.monotonic() - start, 3)
+                except Exception as exc:
+                    last_exc = exc
+                    if _is_model_unavailable_error(exc) and has_next:
+                        break
+                    if _is_transient_genai_error(exc) and attempt < self.max_retries:
+                        delay = min(8.0, self.retry_base_delay * (2 ** attempt) + random.uniform(0.0, 0.35))
+                        if delay > 0:
+                            time.sleep(delay)
+                        continue
+                    if (_is_transient_genai_error(exc) or _is_model_unavailable_error(exc)) and has_next:
+                        break
+                    raise
+        assert last_exc is not None
+        raise last_exc
+
+    def complete(self, prompt, model=None, timeout=300, json_mode: bool = False) -> RunResult:
+        resp, dur = self._generate(model, prompt, self._config(json_mode=json_mode))
+        return RunResult(
+            text=getattr(resp, "text", "") or "",
+            duration_seconds=dur,
+            usage=self._usage(resp, self.last_model_used),
+        )
 
     def trigger_check(self, query, skill_name, description, timeout=90, model=None, project_root=None) -> bool:
         clean = make_clean_name(skill_name)
@@ -644,7 +734,7 @@ class GenaiBackend(Backend):
         out = workdir / "outputs"
         out.mkdir(parents=True, exist_ok=True)
         write_text(out / "response.md", text)
-        return RunResult(text=text, duration_seconds=dur, usage=self._usage(resp))
+        return RunResult(text=text, duration_seconds=dur, usage=self._usage(resp, self.last_model_used))
 
 
 # ---------------------------------------------------------------------------
@@ -663,6 +753,7 @@ def diagnose() -> dict[str, Any]:
         "gemini_api_key_set": bool(_genai_api_key()),
         "genai_available": genai_importable() and bool(_genai_api_key()),
         "genai_model": os.environ.get("SKILL_CREATOR_GENAI_MODEL") or DEFAULT_GENAI_MODEL,
+        "genai_fallback_models": list(_parse_fallback_models()),
     }
 
 

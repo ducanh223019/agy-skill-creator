@@ -17,8 +17,11 @@ from typing import Any
 SKILL_NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 MAX_NAME_LEN = 64
 MAX_DESCRIPTION_LEN = 1024
+MAX_COMPATIBILITY_LEN = 500
 MAX_BODY_BYTES = 24_000  # Antigravity preloaded body limit
 RECOMMENDED_MAX_LINES = 500
+RECOMMENDED_MAX_WORDS = 5000
+RESERVED_SKILL_NAME_TERMS = ("claude", "anthropic")
 
 
 def ensure_utf8_console() -> None:
@@ -49,6 +52,37 @@ def read_json(path: Path | str) -> Any:
 
 def write_json(path: Path | str, data: Any) -> Path:
     return write_text(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+
+
+def extract_json_object(raw_text: str) -> dict[str, Any] | None:
+    """Parse a JSON object from raw text, stripping markdown code fences if present."""
+    if not raw_text:
+        return None
+    text = raw_text.strip()
+    for match in re.finditer(r"```(?:json)?\s*([\s\S]*?)```", text, re.IGNORECASE):
+        candidate = match.group(1).strip()
+        try:
+            parsed = json.loads(candidate)
+            if isinstance(parsed, dict):
+                return parsed
+        except (json.JSONDecodeError, ValueError):
+            pass
+    try:
+        parsed = json.loads(text)
+        if isinstance(parsed, dict):
+            return parsed
+    except (json.JSONDecodeError, ValueError):
+        pass
+    decoder = json.JSONDecoder()
+    for idx, ch in enumerate(text):
+        if ch == "{":
+            try:
+                parsed, _ = decoder.raw_decode(text[idx:])
+                if isinstance(parsed, dict):
+                    return parsed
+            except (json.JSONDecodeError, ValueError):
+                continue
+    return None
 
 
 # ---------------------------------------------------------------------------

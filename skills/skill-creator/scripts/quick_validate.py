@@ -23,9 +23,12 @@ if _ROOT not in sys.path:
 
 from scripts.utils import (
     MAX_BODY_BYTES,
+    MAX_COMPATIBILITY_LEN,
     MAX_DESCRIPTION_LEN,
     MAX_NAME_LEN,
     RECOMMENDED_MAX_LINES,
+    RECOMMENDED_MAX_WORDS,
+    RESERVED_SKILL_NAME_TERMS,
     SKILL_NAME_RE,
     ensure_utf8_console,
     load_skill,
@@ -43,6 +46,20 @@ ALLOWED_FRONTMATTER_KEYS = {
 LINK_RE = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
 
 
+def _iter_frontmatter_strings(value: object, prefix: str = "") -> list[tuple[str, str]]:
+    out: list[tuple[str, str]] = []
+    if isinstance(value, str):
+        out.append((prefix, value))
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            key_path = f"{prefix}.{k}" if prefix else str(k)
+            out.extend(_iter_frontmatter_strings(v, key_path))
+    elif isinstance(value, list):
+        for idx, item in enumerate(value):
+            out.extend(_iter_frontmatter_strings(item, f"{prefix}[{idx}]"))
+    return out
+
+
 def validate_skill(skill_path: Path | str) -> tuple[bool, list[str], list[str]]:
     """Validate a skill directory.
 
@@ -55,9 +72,19 @@ def validate_skill(skill_path: Path | str) -> tuple[bool, list[str], list[str]]:
     if not skill_dir.is_dir():
         return False, [f"Skill directory does not exist: {skill_dir}"], []
 
-    skill_md = skill_dir / "SKILL.md"
-    if not skill_md.exists():
-        return False, [f"Missing required file: {skill_md}"], []
+    entry_names = [p.name for p in skill_dir.iterdir()]
+    if "SKILL.md" not in entry_names:
+        case_hits = [n for n in entry_names if n.lower() == "skill.md"]
+        if case_hits:
+            return False, [
+                f"Skill file must be named exact case-sensitive 'SKILL.md' (found '{case_hits[0]}')"
+            ], []
+        return False, [f"Missing required file: {skill_dir / 'SKILL.md'}"], []
+
+    if any(n.lower() == "readme.md" for n in entry_names):
+        warnings.append(
+            "Found README.md inside skill folder; keep human README.md at repository root and use SKILL.md or references/ inside the skill"
+        )
 
     try:
         data = load_skill(skill_dir)
@@ -83,6 +110,10 @@ def validate_skill(skill_path: Path | str) -> tuple[bool, list[str], list[str]]:
             errors.append(
                 f"name '{name}' must be lowercase hyphen-case (a-z, 0-9, single hyphens)"
             )
+        if any(term in name.lower() for term in RESERVED_SKILL_NAME_TERMS):
+            errors.append(
+                f"name '{name}' uses reserved term ('claude' or 'anthropic')"
+            )
         if name != skill_dir.name:
             warnings.append(
                 f"Frontmatter name '{name}' differs from folder name '{skill_dir.name}'"
@@ -103,12 +134,32 @@ def validate_skill(skill_path: Path | str) -> tuple[bool, list[str], list[str]]:
         if len(desc) < 30:
             warnings.append(f"description is very short ({len(desc)} chars); may under-trigger")
 
+    for fm_key, fm_val in _iter_frontmatter_strings(fm):
+        if fm_key == "description":
+            continue
+        if "<" in fm_val or ">" in fm_val:
+            errors.append(
+                f"frontmatter '{fm_key}' contains angle brackets (< or >), which risk prompt injection"
+            )
+
+    compat = str(fm.get("compatibility") or "").strip()
+    if compat and len(compat) > MAX_COMPATIBILITY_LEN:
+        errors.append(
+            f"compatibility exceeds {MAX_COMPATIBILITY_LEN} chars ({len(compat)} chars)"
+        )
+
     body_lines = body.splitlines()
     body_bytes = len(body.encode("utf-8"))
+    body_words = len(body.split())
     if len(body_lines) > RECOMMENDED_MAX_LINES:
         warnings.append(
             f"SKILL.md body has {len(body_lines)} lines (recommended < {RECOMMENDED_MAX_LINES}); "
             "move details into references/"
+        )
+    if body_words > RECOMMENDED_MAX_WORDS:
+        warnings.append(
+            f"SKILL.md body has {body_words} words (recommended < {RECOMMENDED_MAX_WORDS}); "
+            "offload detail into references/"
         )
     if body_bytes > MAX_BODY_BYTES:
         errors.append(
@@ -138,6 +189,12 @@ def validate_skill(skill_path: Path | str) -> tuple[bool, list[str], list[str]]:
         resolved = (skill_dir / target_path).resolve()
         if not resolved.exists():
             warnings.append(f"Broken relative link in SKILL.md: {target}")
+        else:
+            rel_parts = Path(target_path).parts
+            if rel_parts and rel_parts[0] == "references" and len(rel_parts) > 3:
+                warnings.append(
+                    f"Deeply nested reference link ({target_path}); keep references one level deep for reliable discovery"
+                )
 
     # Validate JSON files inside evals/ if present
     evals_dir = skill_dir / "evals"

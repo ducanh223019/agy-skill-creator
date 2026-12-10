@@ -11,11 +11,14 @@ Map interview answers into skill elements:
 | Interview pillar | Target skill artifact |
 |---|---|
 | Core purpose & success metric | `# Goal` (1-2 clear sentences answering "why this exists") |
+| Non-negotiable rules surviving resets | `## Critical Invariants (Pinned)` (top of `SKILL.md`, `AP18`) |
+| Verifiable completion gate | `## Done Condition` (1 concrete sentence, `AP16`) |
 | Trigger situations & near-misses | YAML `description` (with negative triggers `"Don't use for ..."`) |
 | Ordered actions & decision points | `# Instructions` (actionable steps + explicit IF/ELSE branches) |
 | Real input/output samples | `# Examples` + `examples/` (happy path + edge case) |
+| Error recovery & MCP isolation | `## Troubleshooting` + structured script errors (`AP17`) |
 | Hard guardrails & reasoning | `# Constraints` (explain why; reserve strict bans for safety/data) |
-| Large schemas, templates, domain specs | `references/` (loaded on demand) |
+| Large schemas, templates, domain specs | `references/` (loaded on demand, <= 1 level deep) |
 | Deterministic transforms, math, parsers | `scripts/` (called as black boxes via `--help`) |
 
 ### Atomic Scope Check
@@ -47,9 +50,16 @@ Evaluate the workflow through these six questions (a skill may combine up to 3 p
 
 If none of Q1-Q6 apply, use **Basic (`basic`)**.
 
-## 4. Choose a Blueprint & Calculate Complexity
+## 4. Map to Implementation Patterns, Blueprint & State Files
 
-Review `references/blueprints.md` for directory trees and starter skeletons across all 7 blueprints (`basic`, `script`, `multi-resource`, `context-aware`, `safety-first`, `pipeline`, `composable`).
+Pair the 7 blueprints in `references/blueprints.md` with Anthropic's 5 implementation patterns in `references/harness_design.md`:
+- **Sequential Workflow Orchestration** -> `pipeline`
+- **Multi-MCP Coordination** -> `pipeline` + `composable` (add explicit MCP isolation troubleshooting)
+- **Iterative Refinement** -> `script` + verification loop
+- **Context-Aware Tool Selection** -> `context-aware`
+- **Domain-Specific Intelligence** -> `safety-first` + `multi-resource`
+
+Review `references/blueprints.md` for directory trees and starter skeletons across all 7 blueprints (`basic`, `script`, `multi-resource`, `context-aware`, `safety-first`, `pipeline`, `composable`). For multi-session or complex builds (`score >= 13`), plan `workspace.py init-state` (or `scaffold_skill.py --with-harness-state`) to maintain `SPEC.md`, `PLAN.md`, `PROGRESS.md`, `DECISIONS.md`, and `features.json`.
 
 Compute the exact complexity score using `complexity_score.py`:
 

@@ -5,6 +5,25 @@ All notable changes to the Antigravity `skill-creator` skill are documented in t
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this skill adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0] - 2026-12-10
+
+### Added
+- **Agent Harness Engineering (`references/harness_design.md`)**: Embedded Anthropic & 2026 Agent Harness best practices across `SKILL.md`, `templates/SKILL.template.md`, `scaffold_skill.py`, phases, and Vietnamese guides (`## Critical Invariants (Pinned)`, 1-sentence `## Done Condition`, Harness Cost-Benefit Gate, Single-Hard-Task-First, 5 implementation patterns, and MCP isolation troubleshooting).
+- **4+1 Persistent Harness State (`workspace.py init-state`, `scaffold_skill.py --with-harness-state`)**: Idempotent generation of `SPEC.md`, `PLAN.md`, `PROGRESS.md`, `DECISIONS.md`, and `features.json` for long-running multi-session workflows.
+- **Structured Actionable Error Contract (`scaffold_skill.py`, `AP17`)**: Starter helper scripts now emit structured JSON error payloads (`error_code`, `field`, `expected`, `next_step`) on `stderr` with non-zero exit codes.
+- **Three Harness Anti-Patterns (`skill_audit.py`, `references/anti_patterns.md`)**: Added `AP16` (The Open-Ended Loop), `AP17` (The Blind Error), and `AP18` (The Buried Rule), expanding static auditing from 15 to 18 checks.
+- **Reliability & Confident-Failure Auditing (`grade_runs.py`, `aggregate_benchmark.py`, `viewer.html`, `agents/grader.md`, `agents/analyzer.md`)**: Added `max_words`, `max_length`, and `outcome_file_nonempty` programmatic assertion types; automated `_detect_confident_failure()` detection (`confident_failure_flags[]`); and `pass@k` vs `pass^k` (`pass_power_k`), `worst_run_pass_rate`, and `tool_calls`/`errors` aggregation in `benchmark.json`, `benchmark.md`, and `eval-viewer/viewer.html`.
+- **Resilient `GenaiBackend` & `check_env.py --probe` (`scripts/utils.py`, `scripts/backends.py`)**: Added `extract_json_object()` for stripping markdown code fences, `json_mode=True` (`response_mime_type="application/json"`), exponential-backoff retries on transient `429`/`503` errors (`SKILL_CREATOR_GENAI_MAX_RETRIES`), ordered model fallback (`SKILL_CREATOR_GENAI_FALLBACK_MODELS`), and live `--probe` diagnostics.
+- **Research & Comparative Benchmarks (`docs/`)**: Added `docs/RESEARCH_SYNTHESIS.md`, `docs/SPEC_V3.md`, and live multi-threaded `v2.0.0` vs `v3.0.0` A/B comparison (`docs/V2_VS_V3_COMPARISON.md`).
+
+### Changed
+- Tightened `SKILL.md` description (`<= 640` chars) and front-loaded pinned invariants + done condition for Grade **S** efficiency and compaction resilience.
+- Updated `improve_description.py` prompt guidelines and `references/description_guide.md` with the 4-part trigger formula, self-reflection debug trick, `<= 640`-char shared-budget guidance, and `> 20–50` concurrent skill pack hygiene.
+- Updated `install.ps1` and `.gitignore` to exclude `.context-pilot` workspace handoff metadata from packaged plugins.
+
+### Security
+- Hardened `quick_validate.py` to enforce exact case-sensitive `SKILL.md` naming on Windows NTFS, forbid reserved `"claude"`/`"anthropic"` skill names, scan **all** frontmatter fields (including `metadata` and lists) for XML `<` / `>` angle brackets, enforce `compatibility <= 500` chars, warn on inner `README.md`, `< 5,000` words, and nested reference links > 1 level deep.
+
 ## [2.0.0] - 2026-12-09
 
 ### Added

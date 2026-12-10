@@ -71,6 +71,10 @@ All LLM-backed scripts (`check_env.py`, `run_benchmark.py`, `grade_runs.py --llm
 | `SKILL_CREATOR_AGY_PATH` | File path to `agy.exe` | Overrides `PATH` / `%LOCALAPPDATA%` lookup for `agy` |
 | `SKILL_CREATOR_AGY_ARGS` | Extra CLI flags (e.g., `"--sandbox"`) | Appended to every `agy` invocation |
 | `SKILL_CREATOR_GENAI_MODEL` | Model slug (default `gemini-3.5-flash-lite`) | Model used by the `google-genai` backend when `--model` is omitted |
+| `SKILL_CREATOR_GENAI_FALLBACK_MODELS` | Comma-separated slugs (default `gemini-3.5-flash-lite,gemini-3.6-flash,gemini-3.7-flash`) | Ordered fallback models tried automatically on `404` or exhausted `429`/`503` retries |
+| `SKILL_CREATOR_GENAI_MAX_RETRIES` | Integer (default `2`) | Exponential-backoff retries per model on transient `429`/`503` errors |
 | `GEMINI_API_KEY` / `GOOGLE_API_KEY` | API key string | Authenticates the `google-genai` fallback backend |
 
-Run `python "<skill-creator>\scripts\check_env.py"` anytime to inspect detected paths, installed packages, and fix instructions.
+> **Model Note (`gemini-3.5-flash-lite` vs `gemini-4-hydrogen`):** Live probing across 29 API models confirmed `models/gemin-hydrogen` does not exist (`404`), while `models/gemini-4-hydrogen` is capped at **5 RPM** on Free Tier keys and frequently returns `503 UNAVAILABLE`, making it unsuitable as an unconditional fan-out default. `gemini-3.5-flash-lite` remains the default, while `GenaiBackend` adds `json_mode`, markdown-fence stripping (`extract_json_object`), retry/backoff, and automatic model fallback so opting into `--model gemini-4-hydrogen` degrades safely on Free Tier.
+
+Run `python "<skill-creator>\scripts\check_env.py" --probe` anytime to inspect detected paths, installed packages, fallback chain, and run a minimal live connectivity check.

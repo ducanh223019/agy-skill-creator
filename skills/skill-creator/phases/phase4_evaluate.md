@@ -4,6 +4,9 @@
 
 Run this entire 5-step sequence continuously without stopping partway through. In Antigravity, you **have real subagent execution via `invoke_subagent`** (and `run_benchmark.py` as a headless CLI fallback)—do not fall back to naive inline self-evaluation when subagents are available.
 
+- **Single-Hard-Task-First**: If creating a brand-new complex skill, prove it on 1 hard task first before expanding to multi-case suites.
+- **Fresh-Session Independence & Multi-Trial Reliability (`pass^3`)**: Grade in fresh isolated sessions (`invoke_subagent` / `run_benchmark.py --runs 3`), verify real **outcome** files (`outcome_file_nonempty`), and check **worst-of-3 (`pass^3`)** alongside mean pass rate.
+
 ## Workspace Setup
 
 Store evaluation runs in `<skill-name>-workspace\` as a sibling of the skill folder (never inside the skill itself). Initialize an iteration directory from PowerShell:
@@ -80,7 +83,7 @@ python "<skill-creator>\scripts\run_benchmark.py" `
 ## Step 2: Draft Assertions While Runs Execute
 
 Do not wait idly while subagents run:
-1. Draft discriminating, objectively verifiable assertions for each eval (avoid weak checks like "file exists"—verify non-empty size, headers, schema, or exact values).
+1. Draft discriminating, objectively verifiable assertions for each eval (avoid weak checks like "file exists"—use `outcome_file_nonempty`, `max_words`, `max_length`, `json_valid`, regex, or exact schema checks).
 2. Ensure **at least 1 eval tests an adversarial or edge-case input** (prompt injection, scope escape, missing fields, or destructive command guard).
 3. Update both `<skill-dir>\evals\evals.json` and each `<workspace>\iteration-N\eval-<id>-<slug>\eval_metadata.json`.
 4. Explain to the user what each test case checks and what they will inspect in the viewer.
@@ -115,11 +118,11 @@ If `total_tokens` is unavailable in the subagent message, set `total_tokens` to 
      python "<skill-creator>\scripts\grade_runs.py" "<workspace>\iteration-1" --llm-judge --backend auto
      ```
 
-2. **Aggregate benchmark stats**:
+2. **Aggregate benchmark stats (`pass@k` vs `pass^k`)**:
    ```powershell
    python "<skill-creator>\scripts\aggregate_benchmark.py" "<workspace>\iteration-1" --skill-name "<skill-name>" --skill-path "<skill-dir>"
    ```
-   This produces `benchmark.json` and `benchmark.md` (mean, stddev, variance, min/max for `pass_rate`, `time_seconds`, `tokens`; deltas; per-eval breakdown; 7D weighted score + grade `S..F`; security summary).
+   This produces `benchmark.json` and `benchmark.md` (mean, stddev, variance, min/max for `pass_rate`, `time_seconds`, `tokens`, `tool_calls`; `pass@k` vs `pass^k` & `worst_run_pass_rate`; `confident_failure_runs`; deltas; per-eval breakdown; 7D weighted score + grade `S..F`; security summary).
 
 3. **Analyst pass** — Review `benchmark.json` following `agents/analyzer.md` ("Analyzing Benchmark Results") to surface non-discriminating assertions, flaky evals, time/token tradeoffs, and security warnings.
 

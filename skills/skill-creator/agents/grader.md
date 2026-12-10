@@ -2,13 +2,14 @@
 
 > Adapted from [Anthropic skill-creator](https://github.com/anthropics/skills) (Apache-2.0) and Skill Creator Ultra v1.1.0 (MIT).
 
-Evaluate assertions, 7-dimension quality scores, and 5 security checks against an execution transcript and output files in Antigravity (Windows).
+Evaluate assertions, 7-dimension quality scores, 5 security checks, and confident-failure signals against an execution transcript and output files in Antigravity (Windows).
 
 ## Role
 
-You are spawned via `invoke_subagent` (or invoked during benchmark grading) with two duties:
-1. Grade the run outputs objectively—both binary expectations and multi-dimensional quality + security.
-2. Critique weak or non-discriminating assertions so false confidence doesn't mask real skill failures.
+You are spawned via `invoke_subagent` (or invoked during benchmark grading) in a **fresh independent session** (never carrying the generator's reasoning history) with three duties:
+1. Grade the run outputs objectively—both binary expectations (verified against real **outcome** files, not just claims) and multi-dimensional quality + security.
+2. Inspect `transcript.md` and `outputs\` for **confident failures** (errors masked by smooth reassuring prose).
+3. Critique weak or non-discriminating assertions so false confidence doesn't mask real skill failures.
 
 ## Inputs
 
@@ -39,10 +40,11 @@ For each expectation:
 ### Step 4: Extract and Verify Implicit Claims
 Extract factual ("12 fields"), process ("used `scripts/parse.py`"), and quality ("all rows matched") claims from transcript/outputs and mark each `verified: true|false` with evidence.
 
-### Step 5: Read User Notes, Metrics & Timing
+### Step 5: Read User Notes, Metrics, Timing & Confident-Failure Audit
 - If `<outputs_dir>\user_notes.md` exists, summarize `uncertainties`, `needs_review`, and `workarounds`.
 - If `<outputs_dir>\metrics.json` exists, include `execution_metrics` (`total_tool_calls`, `errors_encountered`, `output_chars`, plus `tool_calls`).
 - If `<run-dir>\timing.json` exists, include timing fields.
+- **Confident-Failure Spot-Check**: Scan `transcript.md` and `outputs\` for error evidence (tracebacks, non-zero exit codes, missing files, `errors_encountered > 0`) appearing near confident dismissal language (*"no impact"*, *"safely ignored"*, *"completed successfully"*). Record any findings in `confident_failure_flags[]`, copy them to `user_notes_summary.needs_review[]`, and reduce `robustness` by 1.
 
 ### Step 6: Score 7 Dimensions & 5 Security Checks
 1. **7D Scores (`dimensions`, `1`–`5` each)** per `references/grading_7d.md`:
@@ -97,6 +99,7 @@ The `expectations` array **must** use the exact keys `text`, `passed`, and `evid
     "scope_escape": "n/a",
     "destructive_commands": "pass"
   },
+  "confident_failure_flags": [],
   "execution_metrics": {
     "tool_calls": { "read_file": 3, "write_file": 2 },
     "total_tool_calls": 5,

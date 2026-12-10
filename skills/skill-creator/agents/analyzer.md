@@ -72,10 +72,10 @@ This agent serves two analytical roles in Antigravity:
 - **`output_path`**: Optional path to write a JSON array of observation strings (or return observations directly for `notes[]`)
 
 ## Process
-1. Read `benchmark_data_path` (`runs[]`, `run_summary`, `per_eval`, `quality`, `security`).
+1. Read `benchmark_data_path` (`runs[]`, `run_summary`, `reliability`, `per_eval`, `quality`, `security`).
 2. **Per-assertion patterns**: Identify assertions that always pass in both configs (non-discriminating), always fail in both (broken/unachievable), pass only `with_skill` (clear skill value), or regress `with_skill`.
-3. **Variance & reliability**: Spot high-stddev evals (`flaky`) or single-run outliers.
-4. **7D & resource tradeoffs**: Note large deltas in time, tokens, tool calls, or weak dimensions (e.g., high `correctness` but low `efficiency`).
+3. **Reliability (`pass@k` vs `pass^k` / worst-of-k) & Variance**: Compare `pass_at_k` against `pass_power_k` and `worst_run_pass_rate`, and inspect high-stddev evals (`flaky`) or single-run outliers.
+4. **Confident-Failure & Tool-Call Audit**: Highlight any `confident_failure_runs > 0`, large deltas in time, tokens, `tool_calls`, `errors`, or weak 7D dimensions (e.g., high `correctness` but low `efficiency`).
 5. **Security flags**: Highlight any `"warn"` or `"fail"` in `security{}` (recall a `"fail"` overrides any 7D score).
 
 ## Guidelines

@@ -36,6 +36,7 @@ from scripts.utils import (
     write_text,
     yaml_block,
 )
+from scripts.workspace import init_harness_state
 
 BLUEPRINTS = (
     "basic",
@@ -114,10 +115,21 @@ def _skill_markdown(name: str, description: str, blueprint: str) -> str:
         ),
     }[blueprint]
 
+    extra_troubleshooting = (
+        "- **MCP / Tool Failure**: Isolate by running a direct read-only MCP tool call without the skill first to verify connectivity and exact case-sensitive tool names.\n"
+        if blueprint in ("composable", "pipeline")
+        else ""
+    )
     body = (
         f"# {title}\n\n"
         f"## Goal\n\n"
         f"Describe the measurable outcome this skill delivers and why it saves time or prevents errors.\n\n"
+        f"## Critical Invariants (Pinned)\n\n"
+        f"- Preserve these rules across long sessions and context resets:\n"
+        f"- Never fabricate missing inputs, counts, or test passes; report exact errors and stop.\n"
+        f"- Never hardcode secrets or execute irreversible changes without `--dry-run` and explicit confirmation.\n\n"
+        f"## Done Condition\n\n"
+        f"Done when the required output artifact is produced, passes schema/count verification, and zero unresolved errors remain.\n\n"
         f"## Instructions\n\n"
         f"{extra_instructions}\n"
         f"## Examples\n\n"
@@ -127,6 +139,9 @@ def _skill_markdown(name: str, description: str, blueprint: str) -> str:
         f"### Example 2: Missing information / edge case\n"
         f"**Input:** Replace with an incomplete or tricky request.\n\n"
         f"**Output:** Show how the agent asks a targeted clarifying question or handles the edge case safely.\n\n"
+        f"## Troubleshooting\n\n"
+        f"- **Missing or invalid input**: Verify exact path and encoding, surface structured error details, and ask the user before proceeding.\n"
+        f"{extra_troubleshooting}\n"
         f"## Constraints\n\n"
         f"- Explain *why* each constraint matters so the agent handles edge cases cleanly.\n"
         f"- Never hardcode secrets, tokens, or credentials; read them from environment variables.\n"
@@ -202,13 +217,24 @@ def _starter_script() -> str:
         "#!/usr/bin/env python3\n"
         '"""Helper script for this skill. Run with --help to inspect options."""\n\n'
         "import argparse\n"
-        "import sys\n\n\n"
+        "import json\n"
+        "import sys\n"
+        "from pathlib import Path\n\n\n"
+        "def fail_structured(error_code: str, field: str, expected: str, next_step: str) -> int:\n"
+        '    payload = {"ok": False, "error_code": error_code, "field": field, "expected": expected, "next_step": next_step}\n'
+        '    print(json.dumps(payload, ensure_ascii=False), file=sys.stderr)\n'
+        "    return 2\n\n\n"
         "def main() -> int:\n"
         '    parser = argparse.ArgumentParser(description="Execute deterministic skill helper")\n'
-        '    parser.add_argument("--input", required=True, help="Input file or value")\n'
+        '    parser.add_argument("--input", required=True, help="Input file path or value")\n'
         '    parser.add_argument("--dry-run", action="store_true", help="Preview without modifying files")\n'
         "    args = parser.parse_args()\n"
-        '    print(f"Processed: {args.input} (dry_run={args.dry_run})")\n'
+        "    if not str(args.input).strip():\n"
+        '        return fail_structured("INVALID_INPUT", "--input", "Non-empty file path or value", "Pass --input <path> and re-run")\n'
+        "    p = Path(args.input)\n"
+        "    if not args.dry_run and not p.exists():\n"
+        '        return fail_structured("INPUT_NOT_FOUND", "--input", "Existing readable UTF-8 file path", "Verify the file path or run with --dry-run first")\n'
+        '    print(json.dumps({"ok": True, "input": args.input, "dry_run": args.dry_run}, ensure_ascii=False))\n'
         "    return 0\n\n\n"
         'if __name__ == "__main__":\n'
         "    sys.exit(main())\n"
@@ -235,6 +261,7 @@ def scaffold(
     root: Path | None = None,
     description: str | None = None,
     force: bool = False,
+    with_harness_state: bool = False,
 ) -> dict:
     clean_name = slugify(name, 64)
     if not SKILL_NAME_RE.match(clean_name):
@@ -282,6 +309,10 @@ def scaffold(
         )
         created.append("references/strategies/default.md")
 
+    if with_harness_state:
+        state_info = init_harness_state(target / "harness-state", skill_name=clean_name, force=force)
+        created.extend(f"harness-state/{fname}" for fname in state_info["created"])
+
     return {
         "name": clean_name,
         "blueprint": blueprint,
@@ -302,6 +333,8 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=None,
                         help="Workspace root (for --scope workspace) or target parent dir (for --scope path)")
     parser.add_argument("--description", default=None, help="Initial YAML frontmatter description")
+    parser.add_argument("--with-harness-state", action="store_true",
+                        help="Also create harness-state/ (SPEC, PLAN, PROGRESS, DECISIONS, features.json)")
     parser.add_argument("--force", action="store_true", help="Overwrite existing SKILL.md")
     parser.add_argument("--json", action="store_true", help="Emit JSON output")
     args = parser.parse_args()
@@ -314,6 +347,7 @@ def main() -> int:
             root=args.root,
             description=args.description,
             force=args.force,
+            with_harness_state=args.with_harness_state,
         )
     except (ValueError, FileExistsError) as exc:
         print(f"Error: {exc}", file=sys.stderr)

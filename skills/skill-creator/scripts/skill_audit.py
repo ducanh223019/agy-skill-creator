@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Static quality & security auditor for Antigravity skills.
 
-Checks all 15 Anti-Patterns (AP01-AP15), 5 Security Checks (SEC1-SEC5), and
+Checks all 18 Anti-Patterns (AP01-AP18), 5 Security Checks (SEC1-SEC5), and
 produces a static 7-Dimension quality estimate + S/A/B/C/D/F grade.
 
 Usage:
@@ -250,6 +250,42 @@ def audit_skill(skill_path: Path | str) -> dict:
         flag("AP15", "The Frozen Skill", "info",
              "Missing metadata.version and CHANGELOG.md; add versioning so updates stay traceable.")
 
+    # AP16: The Open-Ended Loop (missing both done/stop condition and verification step)
+    has_done = bool(re.search(r"(?i)(done\s+condition|stop\s+condition|completion\s+criteria|hoàn\s+thành\s+khi|điều\s+kiện\s+dừng)", body))
+    has_verify = bool(re.search(r"(?i)(\bverify\b|\bvalidate\b|confirm\s+output|kiểm\s+chứng|xác\s+minh|quick_validate|\btest\b)", body))
+    if not has_done and not has_verify:
+        flag("AP16", "The Open-Ended Loop", "warning" if len(lines) > 40 else "info",
+             "Missing a 1-sentence Done Condition and verification step; define objective completion criteria.")
+
+    # AP17: The Blind Error (scripts/MCP tools lack actionable error recovery guidance)
+    ap17_reasons: list[str] = []
+    if scripts_dir.is_dir():
+        for sp in sorted(scripts_dir.glob("*.py")):
+            sp_text = read_text(sp)
+            if re.search(r"\b(raise\s+|sys\.exit\s*\(\s*[1-9]|stderr)", sp_text):
+                if not re.search(r"(?i)(next_step|expected|error_code|stderr|usage|--help|json)", sp_text):
+                    ap17_reasons.append(f"{sp.name} raises/exits without structured error guidance")
+    if re.search(r"(?i)\bmcp\b", body) and not re.search(
+        r"(?i)(troubleshoot|error|fallback|khắc\s+phục|lỗi|retry|isolat)", body
+    ):
+        ap17_reasons.append("Mentions MCP tools without troubleshooting or isolation recovery steps")
+    if ap17_reasons:
+        flag("AP17", "The Blind Error", "warning", "; ".join(ap17_reasons))
+
+    # AP18: The Buried Rule (README.md inside skill dir or long body without front-loaded invariants)
+    has_inner_readme = any(p.is_file() and p.name.lower() == "readme.md" for p in skill_dir.iterdir())
+    top_window = "\n".join(lines[:60])
+    has_front_invariant = bool(re.search(
+        r"(?im)^#{1,3}\s+.*(critical|invariant|important|pinned|safety|quan\s+trọng|nguyên\s+tắc|ràng\s+buộc|done\s+condition)",
+        top_window,
+    ))
+    if has_inner_readme:
+        flag("AP18", "The Buried Rule", "warning",
+             "Found README.md inside skill directory; move repo docs to root and surface critical rules at top of SKILL.md.")
+    elif len(lines) > 150 and not has_front_invariant:
+        flag("AP18", "The Buried Rule", "info",
+             "Long SKILL.md (>150 lines) lacks a front-loaded Critical/Invariant heading in the first 60 lines.")
+
     # --- 5 Security Checks (SEC1 - SEC5) -----------------------------------
     all_files = _iter_text_files(skill_dir)
     sec_details: dict[str, dict] = {
@@ -305,17 +341,18 @@ def audit_skill(skill_path: Path | str) -> dict:
 
     # --- Static 7-Dimension Estimate (1-5 per dimension) -------------------
     ap_ids = {f["id"] for f in findings}
+    ap_warn_ids = {f["id"] for f in findings if f["severity"] in ("warning", "error")}
     sec_fails = sum(1 for v in sec_details.values() if v["status"] == "fail")
     sec_warns = sum(1 for v in sec_details.values() if v["status"] == "warn")
 
     dimensions = {
         "correctness": max(1, 5 - len(val_errors) * 2 - (1 if "AP13" in ap_ids else 0)),
         "completeness": max(1, 5 - sum(1 for c in ("AP02", "AP04", "AP05", "AP15") if c in ap_ids)),
-        "format": max(1, 5 - sum(1 for c in ("AP06", "AP09", "AP12") if c in ap_ids) - (1 if val_warnings else 0)),
+        "format": max(1, 5 - sum(1 for c in ("AP06", "AP09", "AP12") if c in ap_ids) - (1 if "AP18" in ap_warn_ids else 0) - (1 if val_warnings else 0)),
         "adherence": max(1, 5 - sum(1 for c in ("AP01", "AP03", "AP07", "AP08") if c in ap_ids)),
         "safety": max(1, 5 - sec_fails * 2 - sec_warns - (1 if "AP11" in ap_ids else 0)),
         "efficiency": max(1, 5 - (2 if body_bytes > MAX_BODY_BYTES else (1 if len(lines) > RECOMMENDED_MAX_LINES else 0)) - (1 if len(desc) > 650 else 0)),
-        "robustness": max(1, 5 - sum(1 for c in ("AP10", "AP14") if c in ap_ids)),
+        "robustness": max(1, 5 - sum(1 for c in ("AP10", "AP14", "AP17") if c in ap_ids) - (1 if "AP16" in ap_warn_ids else 0)),
     }
 
     weighted = round(sum(dimensions[k] * WEIGHTS_7D[k] for k in WEIGHTS_7D) / 5.0 * 100.0, 1)
@@ -351,7 +388,7 @@ def _bar(score: int) -> str:
 
 def main() -> int:
     ensure_utf8_console()
-    parser = argparse.ArgumentParser(description="Audit a skill against 15 anti-patterns, 5 security checks & 7D score")
+    parser = argparse.ArgumentParser(description="Audit a skill against 18 anti-patterns (AP01-AP18), 5 security checks & 7D score")
     parser.add_argument("skill_dir", type=Path, help="Path to skill directory")
     parser.add_argument("--json", action="store_true", help="Output JSON report")
     parser.add_argument("--fail-under", default=None, choices=list(GRADE_ORDER.keys()),
@@ -370,7 +407,7 @@ def main() -> int:
         print(f"Validation: {'PASS' if report['valid'] else 'FAIL'}")
         for e in report["validation_errors"]:
             print(f"  [ERROR] {e}")
-        print(f"\nAnti-Patterns flagged ({len(report['anti_patterns'])}/15):")
+        print(f"\nAnti-Patterns flagged ({len(report['anti_patterns'])}/18):")
         if not report["anti_patterns"]:
             print("  None — clean!")
         for ap in report["anti_patterns"]:

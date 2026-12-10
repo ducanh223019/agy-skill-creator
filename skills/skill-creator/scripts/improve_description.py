@@ -102,11 +102,11 @@ def improve_description(
         "</scores_summary>\n\n"
         f"Skill content (for context on what the skill actually does):\n<skill_content>\n{skill_content[:12000]}\n</skill_content>\n\n"
         "Guidelines for the improved description:\n"
-        "1. Generalize from the failures to broader user intents and domain cues — NEVER list the literal test queries.\n"
-        "2. Keep it concise (roughly 60–160 words) and strictly under the 1,024-character hard limit.\n"
-        "3. State clearly what the skill produces and WHEN to use it ('Use when...' / 'Use whenever...').\n"
+        "1. Follow the formula: [What the skill produces] + [When to use it: formal/casual phrases & file types] + [Key capabilities] + [Negative trigger].\n"
+        "2. Generalize from the failures to broader user intents and domain cues — NEVER list the literal test queries.\n"
+        "3. Keep it concise (ideally <= 640 chars to protect the shared 20k budget, strictly <= 1,024 chars hard limit) and avoid chaining >2 'and'/'và' clauses.\n"
         "4. Include a brief negative trigger sentence at the end ('Don't use for ...') to block near-miss false triggers.\n"
-        "5. Do not use angle brackets (< or >) inside the description text.\n\n"
+        "5. Never include angle brackets (< or >) or reserved terms ('claude', 'anthropic') inside the description text.\n\n"
         "Respond with ONLY the new description wrapped in <new_description>...</new_description> tags."
     )
 

@@ -1,8 +1,8 @@
-# 15 Skill Anti-Patterns (AP01–AP15)
+# 18 Skill Anti-Patterns (AP01–AP18)
 
-> Adapted from Skill Creator Ultra v1.1.0 (MIT).
+> Adapted from Skill Creator Ultra v1.1.0 (MIT) and upgraded with Agent Harness engineering invariants.
 
-Use this catalog during Phase 3 (`skill_audit.py`), Phase 4 review, and Phase 5 iteration to spot structural defects early.
+Use this catalog during Phase 3 (`skill_audit.py`), Phase 4 review, and Phase 5 iteration to spot structural and harness defects early.
 
 | ID | English Name | Vietnamese Name | Severity | Audit signal |
 |---|---|---|---|---|
@@ -21,6 +21,9 @@ Use this catalog during Phase 3 (`skill_audit.py`), Phase 4 review, and Phase 5 
 | **AP13** | The Feature Creep | Phình Tính Năng | Warning | Scope expands iteratively into unrelated features instead of composing skills |
 | **AP14** | The Silent Failure | Lỗi Im Lặng | Critical | No error-handling paths for missing files, bad encodings, or non-zero exits |
 | **AP15** | The Frozen Skill | Skill Đóng Băng | Warning | Missing `CHANGELOG.md`, version tracking, or stale unmaintained instructions |
+| **AP16** | The Open-Ended Loop | Vòng Lặp Vô Định | Warning | Missing both a 1-sentence Done Condition and an explicit verification step |
+| **AP17** | The Blind Error | Lỗi Mù Mờ | Warning | Bundled scripts/MCP workflows lack structured actionable error recovery (`expected`, `next_step`, isolation check) |
+| **AP18** | The Buried Rule | Quy Tắc Bị Chôn Vùi | Warning | `README.md` inside skill dir, or long `SKILL.md` (>150 lines) without front-loaded Critical/Pinned invariants |
 
 ---
 
@@ -115,3 +118,21 @@ Use this catalog during Phase 3 (`skill_audit.py`), Phase 4 review, and Phase 5 
 - **Why it fails**: Undocumented edits break downstream users and hide regressions.
 - **Fix**: Maintain `CHANGELOG.md` via `changelog.py`, bump SemVer on meaningful changes, and review skills quarterly.
 - **Detection**: Missing `CHANGELOG.md` and missing version metadata.
+
+### AP16 — The Open-Ended Loop (*Vòng Lặp Vô Định*)
+- **Symptom**: `SKILL.md` gives steps to execute but never defines a verifiable completion criterion or final verification step.
+- **Why it fails**: Agents either stop prematurely after partial work or keep looping without knowing when "done" holds.
+- **Fix**: Add a 1-sentence `## Done Condition` and a final deterministic verification step (`validate`, `verify`, `test`).
+- **Detection**: Missing both done/stop criteria and verification keywords in `SKILL.md`.
+
+### AP17 — The Blind Error (*Lỗi Mù Mờ*)
+- **Symptom**: Scripts exit non-zero with `"Invalid request"` or MCP workflows omit troubleshooting/isolation steps.
+- **Why it fails**: Models guess randomly when error messages omit what field failed, what format was expected, and what to do next.
+- **Fix**: Return structured JSON errors (`error_code`, `field`, `expected`, `next_step`) on `stderr`, and document raw MCP isolation checks.
+- **Detection**: Script raises/exits without structured error guidance, or mentions MCP without troubleshooting steps.
+
+### AP18 — The Buried Rule (*Quy Tắc Bị Chôn Vùi*)
+- **Symptom**: A `README.md` sits inside the skill folder, or critical invariants are buried past line 150 where compaction drops them.
+- **Why it fails**: Compaction erases unpinned mid-file rules; inner `README.md` clutters skill discovery.
+- **Fix**: Place `## Critical Invariants (Pinned)` in the top 60 lines of `SKILL.md` and keep `README.md` at the repo root only.
+- **Detection**: `README.md` inside skill folder, or >150-line `SKILL.md` with no top-60 invariant heading.

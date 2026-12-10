@@ -810,6 +810,21 @@
       }
       html += "</tbody></table>";
 
+      // Reliability summary (pass@k vs pass^k / Worst-of-k)
+      if (data.reliability && Object.keys(data.reliability).length > 0) {
+        html += "<h3 style='margin-bottom:0.75rem;'>Reliability (pass@k vs pass^k / Worst-of-k)</h3>";
+        html += '<table class="benchmark-table"><thead><tr><th>Config</th><th>Trials (k)</th><th>pass@k</th><th>pass^k</th><th>Worst-Run Pass Rate</th><th>Confident-Failure Runs</th></tr></thead><tbody>';
+        for (const [cfg, rel] of Object.entries(data.reliability)) {
+          html += '<tr><td><strong>' + escapeHtml(cfg.replace(/_/g, " ")) + '</strong></td>'
+            + '<td>' + (rel.trials_per_eval || 1) + '</td>'
+            + '<td>' + ((rel.pass_at_k || 0) * 100).toFixed(1) + '%</td>'
+            + '<td>' + ((rel.pass_power_k || 0) * 100).toFixed(1) + '%</td>'
+            + '<td>' + ((rel.worst_run_pass_rate || 0) * 100).toFixed(1) + '%</td>'
+            + '<td class="' + ((rel.confident_failure_runs || 0) > 0 ? 'benchmark-delta-negative' : '') + '">' + (rel.confident_failure_runs || 0) + '</td></tr>';
+        }
+        html += '</tbody></table>';
+      }
+
       // 7-Dimension Quality table (when present)
       if (data.quality && Object.keys(data.quality).length > 0) {
         html += "<h3 style='margin-bottom:0.75rem;'>7-Dimension Quality &amp; Grade</h3>";

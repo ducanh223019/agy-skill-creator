@@ -1,8 +1,8 @@
 {
   "name": "skill-creator",
   "displayName": "Antigravity Skill Creator",
-  "version": "2.0.0",
-  "description": "Create, audit, benchmark, iterate, optimize, package, and export Agent Skills for Google Antigravity on Windows. Combines Anthropic's 5-step subagent eval/iteration & description-optimization loop with guided bilingual (EN/VI) creation, Complexity Score, 7 blueprints, 15 anti-patterns, 7D grading, and 5 security checks.",
+  "version": "3.0.0",
+  "description": "Create, audit, benchmark, optimize, and package Agent Skills for Google Antigravity on Windows. Combines Agent Harness engineering (pinned invariants, done conditions, structured errors, 4+1 state files, 18 anti-patterns, 7D/security audits) with independent pass^3 subagent benchmarking, confident-failure detection, HTML Eval Viewer, and 60/40 holdout trigger tuning.",
   "author": {
     "name": "Antigravity Skill Creator Contributors"
   },

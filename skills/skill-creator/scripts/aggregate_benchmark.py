@@ -154,6 +154,7 @@ def _read_single_run(eval_id: Any, eval_name: str, run_number: int, run_dir: Pat
         result["dimensions"] = grading["dimensions"]
     if isinstance(grading.get("security"), dict):
         result["security"] = grading["security"]
+    result["confident_failure_flags"] = list(grading.get("confident_failure_flags") or [])
 
     return result
 
@@ -225,6 +226,8 @@ def aggregate_results(results: dict[str, list[dict[str, Any]]]) -> dict[str, Any
             "pass_rate": calculate_stats([r["pass_rate"] for r in runs]),
             "time_seconds": calculate_stats([r["time_seconds"] for r in runs]),
             "tokens": calculate_stats([r["tokens"] for r in runs]),
+            "tool_calls": calculate_stats([r["tool_calls"] for r in runs]),
+            "errors": calculate_stats([r["errors"] for r in runs]),
         }
 
     primary = run_summary.get(configs[0], {}) if len(configs) >= 1 else {}
@@ -233,13 +236,44 @@ def aggregate_results(results: dict[str, list[dict[str, Any]]]) -> dict[str, Any
     delta_pr = primary.get("pass_rate", {}).get("mean", 0.0) - baseline.get("pass_rate", {}).get("mean", 0.0)
     delta_t = primary.get("time_seconds", {}).get("mean", 0.0) - baseline.get("time_seconds", {}).get("mean", 0.0)
     delta_tok = primary.get("tokens", {}).get("mean", 0.0) - baseline.get("tokens", {}).get("mean", 0.0)
+    delta_tc = primary.get("tool_calls", {}).get("mean", 0.0) - baseline.get("tool_calls", {}).get("mean", 0.0)
 
     run_summary["delta"] = {
         "pass_rate": f"{delta_pr:+.2f}",
         "time_seconds": f"{delta_t:+.1f}",
         "tokens": f"{delta_tok:+.0f}",
+        "tool_calls": f"{delta_tc:+.1f}",
     }
     return run_summary
+
+
+def _calculate_reliability(results: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
+    """Compute pass@k (at least 1 trial passes), pass^k (all trials pass), and worst-run pass rate."""
+    reliability: dict[str, Any] = {}
+    for config, runs in results.items():
+        by_eval: dict[Any, list[dict[str, Any]]] = {}
+        for r in runs:
+            by_eval.setdefault(r["eval_id"], []).append(r)
+        if not by_eval:
+            continue
+        pass_at_k_vals: list[float] = []
+        pass_power_k_vals: list[float] = []
+        worst_vals: list[float] = []
+        max_k = 0
+        for eruns in by_eval.values():
+            max_k = max(max_k, len(eruns))
+            pass_at_k_vals.append(1.0 if any(r["pass_rate"] >= 1.0 for r in eruns) else 0.0)
+            pass_power_k_vals.append(1.0 if all(r["pass_rate"] >= 1.0 for r in eruns) else 0.0)
+            worst_vals.append(min(r["pass_rate"] for r in eruns))
+        cf_runs = sum(1 for r in runs if r.get("confident_failure_flags"))
+        reliability[config] = {
+            "pass_at_k": round(sum(pass_at_k_vals) / len(pass_at_k_vals), 4),
+            "pass_power_k": round(sum(pass_power_k_vals) / len(pass_power_k_vals), 4),
+            "worst_run_pass_rate": round(sum(worst_vals) / len(worst_vals), 4),
+            "trials_per_eval": max_k,
+            "confident_failure_runs": cf_runs,
+        }
+    return reliability
 
 
 def _aggregate_quality_and_security(results: dict[str, list[dict[str, Any]]]) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -295,6 +329,9 @@ def _per_eval_breakdown(results: dict[str, list[dict[str, Any]]]) -> list[dict[s
                 "pass_rate": calculate_stats([r["pass_rate"] for r in cruns]),
                 "time_seconds": calculate_stats([r["time_seconds"] for r in cruns]),
                 "tokens": calculate_stats([r["tokens"] for r in cruns]),
+                "pass_at_k": 1.0 if any(r["pass_rate"] >= 1.0 for r in cruns) else 0.0,
+                "pass_power_k": 1.0 if cruns and all(r["pass_rate"] >= 1.0 for r in cruns) else 0.0,
+                "worst_run_pass_rate": round(min((r["pass_rate"] for r in cruns), default=0.0), 4),
             }
         out.append({"eval_id": eid, "eval_name": entry["eval_name"], "configs": cfg_stats})
     return out
@@ -309,6 +346,7 @@ def generate_benchmark(
 ) -> dict[str, Any]:
     results = load_run_results(benchmark_dir)
     run_summary = aggregate_results(results)
+    reliability = _calculate_reliability(results)
     quality, security = _aggregate_quality_and_security(results)
     per_eval = _per_eval_breakdown(results)
 
@@ -355,6 +393,8 @@ def generate_benchmark(
         "per_eval": per_eval,
         "notes": [],
     }
+    if reliability:
+        benchmark["reliability"] = reliability
     if quality:
         benchmark["quality"] = quality
     if security:
@@ -397,6 +437,22 @@ def generate_markdown(benchmark: dict[str, Any]) -> str:
     lines.append(f"| Pass Rate | {fmt(a.get('pass_rate', {}), pct=True)} | {fmt(b.get('pass_rate', {}), pct=True)} | {delta.get('pass_rate', '—')} |")
     lines.append(f"| Time | {fmt(a.get('time_seconds', {}), unit='s')} | {fmt(b.get('time_seconds', {}), unit='s')} | {delta.get('time_seconds', '—')}s |")
     lines.append(f"| Tokens | {fmt(a.get('tokens', {}))} | {fmt(b.get('tokens', {}))} | {delta.get('tokens', '—')} |")
+    lines.append(f"| Tool Calls | {fmt(a.get('tool_calls', {}))} | {fmt(b.get('tool_calls', {}))} | {delta.get('tool_calls', '—')} |")
+
+    if benchmark.get("reliability"):
+        lines.extend([
+            "",
+            "## Reliability (`pass@k` vs `pass^k` / Worst-of-k)",
+            "",
+            "| Config | Trials (k) | pass@k | pass^k | Worst-Run Pass Rate | Confident-Failure Runs |",
+            "| --- | ---: | ---: | ---: | ---: | ---: |",
+        ])
+        for cfg, rel in benchmark["reliability"].items():
+            lines.append(
+                f"| {cfg.replace('_', ' ').title()} | {rel['trials_per_eval']} | "
+                f"{rel['pass_at_k']*100:.1f}% | {rel['pass_power_k']*100:.1f}% | "
+                f"{rel['worst_run_pass_rate']*100:.1f}% | {rel['confident_failure_runs']} |"
+            )
 
     if benchmark.get("per_eval"):
         lines.extend(["", "## Per-Eval Breakdown", "", f"| Eval | {label_a} Pass Rate | {label_b} Pass Rate |", "| --- | --- | --- |"])

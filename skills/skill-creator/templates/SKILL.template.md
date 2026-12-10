@@ -10,6 +10,16 @@ description: >-
 
 <1-2 sentences stating why this skill exists and what measurable success looks like—distinct from `description`.>
 
+## Critical Invariants (Pinned)
+
+- Preserve these invariants across sessions and context resets:
+- Never fabricate missing inputs, counts, or test results; report exact errors and stop.
+- Never hardcode secrets or run destructive mutations without `--dry-run` and explicit confirmation.
+
+## Done Condition
+
+<One verifiable sentence defining completion, e.g.: "Done when output artifact passes schema validation and zero unresolved errors remain.">
+
 # Instructions
 
 ## Step 0: Safety & Context Check (if applicable)
@@ -55,6 +65,11 @@ description: >-
 ```text
 <How the skill warns, recovers, or asks clearly>
 ```
+
+## Troubleshooting
+
+- **Missing or invalid input**: Report the exact path/field, expected format, and next step to fix.
+- **MCP / external tool failure**: Run a direct read-only MCP call without the skill first to separate connectivity issues from skill instructions.
 
 # Constraints
 
