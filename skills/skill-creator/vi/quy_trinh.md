@@ -83,7 +83,7 @@ Thực hiện liên hoàn 5 bước:
    ```powershell
    python "<skill-creator>\scripts\run_benchmark.py" --skill-path "<skill-dir>" --evals "<skill-dir>\evals\evals.json" --iteration-dir "<workspace>\iteration-1" --baseline without_skill --runs 1 --backend auto --workers 4
    ```
-2. **Soạn assertions** chi tiết trong lúc subagent đang chạy; cập nhật `evals\evals.json` và `eval_metadata.json`.
+2. **Soạn assertions** chi tiết trong lúc subagent đang chạy; kiểm tra khớp mã lỗi (`error_code`), mã thoát và cờ CLI giữa `SKILL.md` (`# Examples`, `## Troubleshooting`) với kết quả chạy thật của `scripts/`; cập nhật `evals\evals.json` và `eval_metadata.json`.
 3. **Ghi ngay `timing.json`** (`total_tokens`, `duration_ms`, `source: "subagent"`) ngay khi mỗi subagent trả kết quả.
 4. **Chấm điểm, tổng hợp & mở trình xem**:
    - Chấm từng run bằng `invoke_subagent` theo `agents/grader.md` (giữ đúng khóa `text`, `passed`, `evidence`; chấm **7D** + **5 kiểm tra bảo mật**), hoặc chạy (nếu bỏ qua `--llm-judge`, các assertion ngữ nghĩa sẽ fail-closed để tránh pass giả):

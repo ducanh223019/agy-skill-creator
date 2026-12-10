@@ -5,6 +5,12 @@ All notable changes to the Antigravity `skill-creator` skill are documented in t
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this skill adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.1.0] - 2026-12-10
+
+### Added
+- **Free Tier Request Rate Limiter (`backends.py`, `check_env.py`, `references/antigravity_windows.md`, `phases/phase6_optimize_description.md`)**: Added thread-safe request pacing to `GenaiBackend` via `--pace-seconds` (across `run_eval.py`, `run_loop.py`, `run_benchmark.py`, `improve_description.py`, and `grade_runs.py --llm-judge`) and `SKILL_CREATOR_GENAI_PACE_SECONDS` (reported in `check_env.py --json`), preventing Free Tier RPM/RPD bursts without external dependencies.
+- **Doc-vs-Script `error_code` Parity Gate (`phases/phase4_evaluate.md`, `agents/grader.md`, `vi/quy_trinh.md`)**: Added explicit Phase 4 Step 2 & Grader Step 4 verification checks ensuring documented `error_code`, exit codes, and CLI flags in `SKILL.md` (`# Instructions`, `# Examples`, `## Troubleshooting`) match the actual outputs emitted by bundled `scripts/`.
+
 ## [3.0.0] - 2026-12-10
 
 ### Added

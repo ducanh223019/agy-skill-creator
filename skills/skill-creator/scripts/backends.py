@@ -19,12 +19,14 @@ SKILL_CREATOR_AGY_ARGS              extra args appended to every agy call (e.g. 
 SKILL_CREATOR_GENAI_MODEL           default Gemini model for the genai backend
 SKILL_CREATOR_GENAI_FALLBACK_MODELS comma-separated fallback models on 404/429/503
 SKILL_CREATOR_GENAI_MAX_RETRIES     retries per model on transient 429/503 errors (default 2)
+SKILL_CREATOR_GENAI_PACE_SECONDS    minimum seconds between Gemini API requests for Free Tier RPM pacing (default 0)
 GEMINI_API_KEY / GOOGLE_API_KEY     API key for the genai backend
 """
 
 from __future__ import annotations
 
 import json
+import math
 import os
 import queue
 import random
@@ -512,6 +514,17 @@ def _parse_max_retries() -> int:
     return 2
 
 
+def _parse_pace_seconds() -> float:
+    raw = os.environ.get("SKILL_CREATOR_GENAI_PACE_SECONDS", "").strip()
+    if not raw:
+        return 0.0
+    try:
+        val = float(raw)
+    except ValueError:
+        return 0.0
+    return val if math.isfinite(val) and val > 0.0 else 0.0
+
+
 def _is_transient_genai_error(exc: Exception) -> bool:
     msg = f"{type(exc).__name__} {exc}".lower()
     return any(tok in msg for tok in ("503", "429", "unavailable", "resource_exhausted", "overloaded", "rate limit", "timed out", "timeout"))
@@ -540,6 +553,7 @@ class GenaiBackend(Backend):
         fallback_models: tuple[str, ...] | list[str] | None = None,
         max_retries: int | None = None,
         retry_base_delay: float = 1.0,
+        pace_seconds: float | None = None,
     ):
         injected_client = client is not None
         if client is None:
@@ -556,7 +570,25 @@ class GenaiBackend(Backend):
         else:
             self.max_retries = 0 if injected_client else _parse_max_retries()
         self.retry_base_delay = max(0.0, float(retry_base_delay))
+        if pace_seconds is not None:
+            val = float(pace_seconds)
+            self.pace_seconds = val if math.isfinite(val) and val > 0.0 else 0.0
+        else:
+            self.pace_seconds = 0.0 if injected_client else _parse_pace_seconds()
+        self._pace_lock = threading.Lock()
+        self._last_request_monotonic: float | None = None
         self.last_model_used: str | None = None
+
+    def _wait_for_pace(self) -> None:
+        if self.pace_seconds <= 0.0:
+            return
+        with self._pace_lock:
+            now = time.monotonic()
+            if self._last_request_monotonic is not None:
+                wait = self.pace_seconds - (now - self._last_request_monotonic)
+                if wait > 0.0:
+                    time.sleep(wait)
+            self._last_request_monotonic = time.monotonic()
 
     def _types(self):
         try:
@@ -615,6 +647,7 @@ class GenaiBackend(Backend):
             has_next = idx < len(candidates) - 1
             for attempt in range(self.max_retries + 1):
                 try:
+                    self._wait_for_pace()
                     resp = self.client.models.generate_content(model=cand, contents=contents, config=config)
                     self.last_model_used = cand
                     return resp, round(time.monotonic() - start, 3)
@@ -754,6 +787,7 @@ def diagnose() -> dict[str, Any]:
         "genai_available": genai_importable() and bool(_genai_api_key()),
         "genai_model": os.environ.get("SKILL_CREATOR_GENAI_MODEL") or DEFAULT_GENAI_MODEL,
         "genai_fallback_models": list(_parse_fallback_models()),
+        "genai_pace_seconds": _parse_pace_seconds(),
     }
 
 
@@ -776,7 +810,10 @@ def get_backend(requested: str | None = None, **kwargs: Any) -> Backend:
         return AgyBackend(diag["agy_path"], mode=kwargs.get("agy_mode"),
                           extra_args=kwargs.get("agy_args"))
     if requested in ("auto", "genai") and diag["genai_available"]:
-        return GenaiBackend(default_model=kwargs.get("genai_model"))
+        return GenaiBackend(
+            default_model=kwargs.get("genai_model"),
+            pace_seconds=kwargs.get("pace_seconds"),
+        )
     raise BackendUnavailableError(unavailable_message(diag, requested))
 
 
@@ -785,7 +822,13 @@ def add_backend_args(parser) -> None:
                         help="LLM backend (default: $SKILL_CREATOR_BACKEND or auto: agy, then genai)")
     parser.add_argument("--agy-mode", default=None,
                         help="agy execution mode for runs (e.g. accept-edits, auto, plan)")
+    parser.add_argument("--pace-seconds", type=float, default=None,
+                        help="Minimum seconds between GenAI API requests for Free Tier RPM pacing (default: $SKILL_CREATOR_GENAI_PACE_SECONDS or 0)")
 
 
 def backend_from_args(args) -> Backend:
-    return get_backend(getattr(args, "backend", None), agy_mode=getattr(args, "agy_mode", None))
+    return get_backend(
+        getattr(args, "backend", None),
+        agy_mode=getattr(args, "agy_mode", None),
+        pace_seconds=getattr(args, "pace_seconds", None),
+    )

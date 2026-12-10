@@ -95,7 +95,7 @@ Show the user the **before** and **after** descriptions plus train/test scores, 
 ## 6. Backend Notes: `agy` vs. `genai`
 
 - **`agy` backend (default when `agy` CLI is available)**: Stages a temporary isolated workspace at `<temp>\.agents\skills\<name>-skill-<8hex>\SKILL.md` and runs `agy --input-format stream-json --output-format stream-json`. Triggering is detected from real Antigravity tool steps whose parameters reference that probe skill name. This measures true end-to-end Antigravity behavior.
-- **`genai` backend (fallback via `google-genai` + `GEMINI_API_KEY`)**: Simulates Antigravity's `<available_skills>` prompt alongside distractor skills and checks whether the model's first function call invokes `read_skill` on the probe skill. Useful when `agy` CLI isn't installed or in headless CI, though slightly less faithful than `agy`.
+- **`genai` backend (fallback via `google-genai` + `GEMINI_API_KEY`)**: Simulates Antigravity's `<available_skills>` prompt alongside distractor skills and checks whether the model's first function call invokes `read_skill` on the probe skill. Useful when `agy` CLI isn't installed or in headless CI, though slightly less faithful than `agy`. On Free Tier API keys, pass `--pace-seconds 4.1 --num-workers 2` (or set `$env:SKILL_CREATOR_GENAI_PACE_SECONDS = "4.1"`) to stay safely under RPM/RPD limits.
 
 ## Next Step
 

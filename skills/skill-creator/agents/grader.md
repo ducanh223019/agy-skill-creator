@@ -38,7 +38,7 @@ For each expectation:
 3. Quote exact evidence or observed measurement in `evidence`.
 
 ### Step 4: Extract and Verify Implicit Claims
-Extract factual ("12 fields"), process ("used `scripts/parse.py`"), and quality ("all rows matched") claims from transcript/outputs and mark each `verified: true|false` with evidence.
+Extract factual ("12 fields"), process ("used `scripts/parse.py`"), and quality ("all rows matched") claims from transcript/outputs and mark each `verified: true|false` with evidence. For script-backed skills, also check that documented `error_code` names, exit codes, and CLI flags in `SKILL.md` match the actual error payloads emitted by bundled `scripts/` when applicable.
 
 ### Step 5: Read User Notes, Metrics, Timing & Confident-Failure Audit
 - If `<outputs_dir>\user_notes.md` exists, summarize `uncertainties`, `needs_review`, and `workarounds`.

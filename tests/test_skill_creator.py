@@ -621,7 +621,7 @@ class TestPackagingAndFreshInstall(unittest.TestCase):
                 )
                 manifest = read_json(plugin_dest / "plugin.json")
                 self.assertEqual(manifest["name"], "skill-creator")
-                self.assertEqual(manifest["version"], "3.0.0")
+                self.assertEqual(manifest["version"], "3.1.0")
                 ok2, errors2, _ = quick_validate.validate_skill(plugin_dest / "skills" / "skill-creator")
                 self.assertTrue(ok2, f"Fresh plugin install failed validation: {errors2}")
 
@@ -1312,7 +1312,7 @@ class TestCLISubprocessAndInstaller(unittest.TestCase):
             self.assertEqual(p_plug.returncode, 0, p_plug.stderr + p_plug.stdout)
             plug_dest = home_dir / ".gemini" / "config" / "plugins" / "skill-creator"
             self.assertTrue((plug_dest / "plugin.json").exists())
-            self.assertEqual(read_json(plug_dest / "plugin.json")["version"], "3.0.0")
+            self.assertEqual(read_json(plug_dest / "plugin.json")["version"], "3.1.0")
             self.assertTrue((plug_dest / "README.md").exists())
             self.assertTrue((plug_dest / "LICENSE").exists())
             self.assertTrue((plug_dest / "skills" / "skill-creator" / "SKILL.md").exists())
@@ -1542,6 +1542,60 @@ class TestV3HarnessAndReliabilityUpgrades(unittest.TestCase):
             p2 = workspace.init_harness_state(state_dir, skill_name="invoice-check", force=False)
             self.assertEqual(p2["created"], [])
             self.assertEqual(len(p2["skipped"]), 5)
+
+    def test_v3_1_genai_pace_seconds_and_phase4_error_code_parity(self):
+        import argparse
+        from concurrent.futures import ThreadPoolExecutor
+
+        call_times: list[float] = []
+        time_lock = threading.Lock()
+
+        class TimingClientModels:
+            def generate_content(self, model, contents, config):
+                with time_lock:
+                    call_times.append(time.monotonic())
+                return SimpleNamespace(
+                    text='{"ok": true}',
+                    usage_metadata={"prompt_token_count": 5, "candidates_token_count": 3, "total_token_count": 8},
+                )
+
+        gb = backends.GenaiBackend(client=SimpleNamespace(models=TimingClientModels()), pace_seconds=0.08)
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            futs = [pool.submit(gb.complete, f"ping-{i}") for i in range(3)]
+            for fut in futs:
+                fut.result()
+
+        call_times.sort()
+        self.assertEqual(len(call_times), 3)
+        self.assertGreaterEqual(call_times[1] - call_times[0], 0.055)
+        self.assertGreaterEqual(call_times[2] - call_times[1], 0.055)
+        self.assertGreaterEqual(call_times[2] - call_times[0], 0.13)
+
+        # Env var parsing edge cases
+        for raw, expected in (("4.1", 4.1), ("-1", 0.0), ("invalid", 0.0), ("", 0.0)):
+            with mock.patch.dict(os.environ, {"SKILL_CREATOR_GENAI_PACE_SECONDS": raw}):
+                self.assertEqual(backends._parse_pace_seconds(), expected)
+                self.assertEqual(backends.diagnose()["genai_pace_seconds"], expected)
+
+        # CLI arg forwarding via add_backend_args / backend_from_args and --help check
+        parser = argparse.ArgumentParser()
+        backends.add_backend_args(parser)
+        ns = parser.parse_args(["--backend", "genai", "--pace-seconds", "2.5"])
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "fake-key"}), \
+                mock.patch.object(backends, "genai_importable", return_value=True), \
+                mock.patch.object(backends, "GenaiBackend", return_value="SENTINEL") as mocked_gb:
+            res_backend = backends.backend_from_args(ns)
+            self.assertEqual(res_backend, "SENTINEL")
+            mocked_gb.assert_called_once_with(default_model=None, pace_seconds=2.5)
+
+        help_proc = _run_py_cli(SCRIPTS_DIR / "run_eval.py", ["--help"])
+        self.assertEqual(help_proc.returncode, 0, help_proc.stderr)
+        self.assertIn("--pace-seconds", help_proc.stdout)
+
+        # Phase 4 & Grader doc-vs-script error_code parity guidance
+        self.assertIn("error_code", read_text(SKILL_DIR / "phases" / "phase4_evaluate.md"))
+        self.assertIn("error_code", read_text(SKILL_DIR / "agents" / "grader.md"))
+        self.assertIn("error_code", read_text(SKILL_DIR / "vi" / "quy_trinh.md"))
 
 
 if __name__ == "__main__":

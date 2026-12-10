@@ -12,7 +12,7 @@ description: >-
   general coding unrelated to skill authoring.
 license: Apache-2.0
 metadata:
-  version: "3.0.0"
+  version: "3.1.0"
   platform: antigravity-windows
   languages: "en, vi"
 ---

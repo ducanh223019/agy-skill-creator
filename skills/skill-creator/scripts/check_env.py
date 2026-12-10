@@ -78,7 +78,7 @@ def main() -> int:
         print(f"agy CLI        : {diag['agy_path'] if diag['agy_available'] else 'not found'}")
         print(f"google-genai   : {'installed' if diag['genai_installed'] else 'not installed'}")
         print(f"GEMINI_API_KEY : {'set' if diag['gemini_api_key_set'] else 'not set'}")
-        print(f"Genai model    : {diag['genai_model']} (fallback: {', '.join(diag.get('genai_fallback_models', []))})")
+        print(f"Genai model    : {diag['genai_model']} (pace: {diag.get('genai_pace_seconds', 0.0)}s, fallback: {', '.join(diag.get('genai_fallback_models', []))})")
         print(f"Selected       : {selected or 'NONE'}")
         if probe_info is not None:
             print(f"Live probe     : {'PASS' if probe_info.get('ok') else 'FAIL'} ({probe_info})")

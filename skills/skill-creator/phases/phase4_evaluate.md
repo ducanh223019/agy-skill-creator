@@ -85,8 +85,9 @@ python "<skill-creator>\scripts\run_benchmark.py" `
 Do not wait idly while subagents run:
 1. Draft discriminating, objectively verifiable assertions for each eval (avoid weak checks like "file exists"—use `outcome_file_nonempty`, `max_words`, `max_length`, `json_valid`, regex, or exact schema checks).
 2. Ensure **at least 1 eval tests an adversarial or edge-case input** (prompt injection, scope escape, missing fields, or destructive command guard).
-3. Update both `<skill-dir>\evals\evals.json` and each `<workspace>\iteration-N\eval-<id>-<slug>\eval_metadata.json`.
-4. Explain to the user what each test case checks and what they will inspect in the viewer.
+3. **Verify `SKILL.md` vs. `scripts/` error-code & CLI parity**: Whenever the skill bundles scripts in `scripts/`, execute `--help` and at least one intentional invalid-input test to confirm every `error_code`, exit code, and CLI flag shown in `SKILL.md` (`# Instructions`, `# Examples`, `## Troubleshooting`) matches what the script actually emits on `stdout`/`stderr`, and add a programmatic assertion verifying the real `error_code`/exit code so doc-code drift cannot slip through.
+4. Update both `<skill-dir>\evals\evals.json` and each `<workspace>\iteration-N\eval-<id>-<slug>\eval_metadata.json`.
+5. Explain to the user what each test case checks and what they will inspect in the viewer.
 
 ---
 
@@ -112,7 +113,7 @@ If `total_tokens` is unavailable in the subagent message, set `total_tokens` to 
 ## Step 4: Grade, Aggregate, Analyze, and Launch Viewer
 
 1. **Grade each run** — Either:
-   - Spawn grader subagents (`invoke_subagent`) instructed to read `agents/grader.md`, inspect `transcript.md` and `outputs/`, evaluate every assertion (`text`, `passed`, `evidence` mandatory), score **7 dimensions** (`references/grading_7d.md`), and record **5 security checks** (`references/security_checks.md`) into `<run-dir>\grading.json`.
+   - Spawn grader subagents (`invoke_subagent`) instructed to read `agents/grader.md`, inspect `transcript.md` and `outputs/`, evaluate every assertion (`text`, `passed`, `evidence` mandatory), verify `SKILL.md` vs. `scripts/` `error_code` parity for script-backed skills, score **7 dimensions** (`references/grading_7d.md`), and record **5 security checks** (`references/security_checks.md`) into `<run-dir>\grading.json`.
    - Or run the deterministic + optional LLM grader script (without `--llm-judge`, programmatic checks run deterministically and unverified string/`llm` assertions fail closed with `passed: false` under `needs_review`):
      ```powershell
      python "<skill-creator>\scripts\grade_runs.py" "<workspace>\iteration-1" --llm-judge --backend auto
