@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Test & Validate (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python-version: ["3.10", "3.11", "3.12"]
+    env:
+      PYTHONUTF8: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Run unit test suite
+        run: python -B -m unittest discover -s tests -v
+
+      - name: Validate skill structure (strict)
+        run: python -B skills/skill-creator/scripts/quick_validate.py skills/skill-creator --strict --json
+
+      - name: Audit skill quality and security (grade >= A)
+        run: python -B skills/skill-creator/scripts/skill_audit.py skills/skill-creator --json --fail-under A
+
+      - name: Validate multi-platform JSON manifests
+        shell: bash
+        run: |
+          python -B - <<'EOF'
+          import json
+          from pathlib import Path
+
+          paths = [
+              Path("plugin.json"),
+              Path(".claude-plugin/plugin.json"),
+              Path(".claude-plugin/marketplace.json"),
+              Path(".codex-plugin/plugin.json"),
+          ]
+          expected = json.loads(paths[0].read_text(encoding="utf-8"))["version"]
+          for p in paths:
+              data = json.loads(p.read_text(encoding="utf-8"))
+              ver = data.get("version") or data["plugins"][0]["version"]
+              assert ver == expected, f"{p}: {ver} != {expected}"
+              print(f"OK {p}: {ver}")
+          EOF
+
+      - name: Check install.ps1 PowerShell AST syntax
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $errs = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path "install.ps1"), [ref]$null, [ref]$errs)
+          if ($errs) {
+            $errs | ForEach-Object { Write-Error $_ }
+            exit 1
+          }
+          Write-Host "AST_OK"
+
+      - name: Check install.sh Bash syntax
+        if: runner.os == 'Linux'
+        shell: bash
+        run: bash -n install.sh

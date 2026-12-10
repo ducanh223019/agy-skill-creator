@@ -1,158 +1,149 @@
-# Antigravity Skill Creator Plugin (Windows-First, EN / VI)
+English | [Tiếng Việt](README.vi.md)
 
-An optimized `skill-creator` plugin and reusable `.skill` distribution for **Google Antigravity** (`agy` CLI, Antigravity App, and Antigravity IDE) on Windows.
+<div align="center">
+  <img src="assets/logo.svg" alt="Antigravity Skill Creator logo" width="96">
+  <h1>Antigravity Skill Creator</h1>
+  <p>Bilingual (EN/VI) Agent Skill authoring, <code>pass^3</code> subagent benchmarking, HTML Eval Viewer, and 60/40 trigger optimization for Google Antigravity, Claude Code, and Codex.</p>
 
-It merges:
-- **Anthropic's official `skill-creator` (Apache-2.0)**: 5-step evaluation/iteration loop, independent `with_skill` vs `without_skill`/`old_skill` subagent benchmarking, `aggregate_benchmark.py` (`pass@k` vs `pass^k` worst-of-k reliability, variance, tool-call deltas), `grade_runs.py` (confident-failure detection, outcome file assertions), interactive HTML Eval Viewer (`eval-viewer/generate_review.py`), and 20-query 60/40 holdout description tuning (`run_loop.py`, `run_eval.py`, `improve_description.py`, `assets/eval_review.html`).
-- **Skill Creator Ultra (MIT) + Agent Harness Engineering (`v3.0.0`)**: Guided bilingual (EN / VI) creation, Fast Track / Quick Mode, Harness Cost-Benefit Gate, 4+1 persistent state files (`workspace.py init-state`), Complexity Score, 7 Blueprints, **18 Anti-Patterns (AP01–AP18)**, 7D grading (S–F), 5 Security Checks, structured JSON script errors, Keep-a-Changelog versioning, and 8-platform export.
-
-All POSIX-only blockers (`select.select` on subprocess pipes, `lsof`, `.claude/commands/`, `nohup`, `/tmp`) have been replaced with Windows-native equivalents (background reader threads + queues, `taskkill` / `netstat`, UTF-8 everywhere, `.agents/skills/<clean-name>/SKILL.md`, and PowerShell commands).
+  [![CI](https://github.com/ducanh223019/agy-skill-creator/actions/workflows/ci.yml/badge.svg)](https://github.com/ducanh223019/agy-skill-creator/actions/workflows/ci.yml)
+  [![Release v3.1.0](https://img.shields.io/badge/release-v3.1.0-D97757)](https://github.com/ducanh223019/agy-skill-creator/releases/tag/v3.1.0)
+  [![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-2563EB)](LICENSE)
+  [![Platforms](https://img.shields.io/badge/platform-Antigravity%20%C2%B7%20Claude%20Code%20%C2%B7%20Codex-1E293B)](docs/platforms.md)
+</div>
 
 ---
 
-## Plugin Layout
+![Antigravity HTML Eval Viewer preview](assets/eval-viewer-preview.png)
+
+```mermaid
+flowchart LR
+  P01["0–1. Triage & Interview"] --> P2["2. Design & Scaffold"]
+  P2 --> P3["3. Audit 18 AP / 5 Sec"]
+  P3 --> P4["4. Benchmark pass^3"]
+  P4 --> P5["5. HTML Eval Viewer"]
+  P5 --> P6["6. 60/40 Trigger Loop"]
+  P6 --> P7["7. Package & Export"]
+```
+
+---
+
+## Why `v3.1.0`?
+
+Measured across live `agy` CLI and `google-genai` runs against `v2.0.0` (see full methodology and trade-offs in [`docs/benchmarks/v2-vs-v3.md`](docs/benchmarks/v2-vs-v3.md)):
+
+| Metric | `v2.0.0` | `v3.1.0` / `v3` | Impact |
+|---|---:|---:|---|
+| **10-Point Harness Rubric (`agy`, 6 runs)** | `20 / 30` (`66.7%`) | **`30 / 30` (`100%`)** | `+33.3` pp across CLI, VI & multi-MCP tasks |
+| **Blind Comparator Wins** | `0 / 3` | **`3 / 3`** | Won every randomized blind A/B comparison |
+| **`pass@3` Consistency (`genai`)** | `66.7%` | **`100.0%`** | `10.0 / 10` on all valid parsed JSON runs |
+| **`agy` Trigger Accuracy & Description** | `10 / 10` (`828` chars) | **`10 / 10` (`644` chars)** | **`-22.2%`** shorter description, **`-7.6%`** faster |
+| **Static Anti-Patterns (`AP01–AP18`)** | `1 / 18` (`AP18`) | **`0 / 18`** | `100.0` Grade **S** with 5/5 security passes |
+
+---
+
+## Quickstart
+
+### Google Antigravity (Recommended)
+
+Clone the repository and install with `agy` CLI or the OS installer:
+
+```bash
+git clone https://github.com/ducanh223019/agy-skill-creator.git
+cd agy-skill-creator
+agy plugin install .
+```
+
+Or use the cross-OS installers:
+
+- **Windows (PowerShell):**
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\install.ps1 -Target plugin -Force
+  ```
+- **macOS / Linux (bash):**
+  ```bash
+  ./install.sh --target plugin --force
+  ```
+
+### Claude Code
 
 ```text
-d:\Skill Antigravity\
-├── plugin.json                            # Antigravity plugin manifest (v3.0.0)
-├── README.md                              # Documentation (EN / VI)
-├── LICENSE                                # Apache-2.0 + MIT attribution
-├── install.ps1                            # Windows PowerShell installer (-Force safe)
-├── dist/
-│   └── skill-creator.skill                # Packaged .skill archive (ZIP, POSIX paths)
-├── docs/
-│   ├── RESEARCH_SYNTHESIS.md              # PDF #1, PDF #2, Anthropic public + live probe synthesis
-│   ├── SPEC_V3.md                         # v3.0.0 traceability specification
-│   ├── V2_VS_V3_COMPARISON.md             # Live multi-threaded v2 vs v3 A/B comparison
-│   ├── V1_AUDIT.md                        # Explicit v1 audit & V1-01..V1-11 fix log
-│   └── CROSS_TESTING.md                   # Independent subagent cross-testing matrix
-├── tests/
-│   └── test_skill_creator.py              # Automated Windows test suite
-└── skills/
-    └── skill-creator/
-        ├── SKILL.md                       # Core skill instructions (<24 KB, <500 lines)
-        ├── CHANGELOG.md                   # Semantic versioning history
-        ├── agents/                        # Subagent prompts: grader, comparator, analyzer
-        ├── assets/                        # eval_review.html (trigger query editor)
-        ├── eval-viewer/                   # generate_review.py + viewer.html
-        ├── phases/                        # Phase 0–7 modular workflow guides
-        ├── references/                    # Harness design, schemas, 18 anti-patterns, 7 blueprints, 7D, security, Windows notes
-        ├── scripts/                       # 19 Windows-safe Python CLIs (stdlib-only core)
-        ├── templates/                     # SKILL, CHANGELOG, evals, trigger_evals, interview templates
-        └── vi/                            # Vietnamese guided interview, workflow & glossary
+/plugin marketplace add ducanh223019/agy-skill-creator
+/plugin install skill-creator@agy-skill-creator-marketplace
 ```
 
----
+### Codex & Universal (`npx skills`)
 
-## Installation on Windows
+```bash
+npx skills add ducanh223019/agy-skill-creator
+```
 
-### Option 1: Install as an Antigravity Plugin (Recommended)
+<details>
+<summary>Manual &amp; <code>.skill</code> Archive Installation (Global or Workspace Skill)</summary>
 
-Via Antigravity CLI (`agy`):
+Download `skill-creator.skill` from [GitHub Releases (`v3.1.0`)](https://github.com/ducanh223019/agy-skill-creator/releases/tag/v3.1.0), then install globally or into a workspace:
+
+**Windows (PowerShell):**
 
 ```powershell
-agy plugin install "d:\Skill Antigravity"
+# Global skill (%USERPROFILE%\.gemini\config\skills\skill-creator)
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Target global-skill -FromArchive .\dist\skill-creator.skill -Force
+
+# Workspace skill (<repo>\.agents\skills\skill-creator)
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Target workspace-skill -WorkspacePath "C:\path\to\repo" -FromArchive .\dist\skill-creator.skill -Force
 ```
 
-Or using the included Windows PowerShell installer (copies the runtime plugin layout — `plugin.json`, `README.md`, `LICENSE`, `skills/`, excluding `docs/`, `tests/`, `dist/`, `.gitignore` — to `%USERPROFILE%\.gemini\config\plugins\skill-creator`):
+**macOS / Linux (bash):**
 
-```powershell
-powershell -ExecutionPolicy Bypass -File "d:\Skill Antigravity\install.ps1" -Target plugin
+```bash
+# Global skill (~/.gemini/config/skills/skill-creator)
+./install.sh --target global-skill --from-archive ./dist/skill-creator.skill --force
+
+# Workspace skill (<repo>/.agents/skills/skill-creator)
+./install.sh --target workspace-skill --workspace /path/to/repo --from-archive ./dist/skill-creator.skill --force
 ```
 
-If the destination already exists, `install.ps1` refuses to overwrite it unless `-Force` is passed:
+</details>
 
-```powershell
-powershell -ExecutionPolicy Bypass -File "d:\Skill Antigravity\install.ps1" -Target plugin -Force
-```
+### Verify (2 Steps)
 
-### Option 2: Install from the `.skill` Archive
-
-> Note: `-FromArchive` is supported only for `-Target global-skill` and `-Target workspace-skill` (not `-Target plugin`). Pass `-Force` when upgrading an existing install.
-
-Install globally for all workspaces (`%USERPROFILE%\.gemini\config\skills\skill-creator`):
-
-```powershell
-powershell -ExecutionPolicy Bypass -File "d:\Skill Antigravity\install.ps1" -Target global-skill -FromArchive "d:\Skill Antigravity\dist\skill-creator.skill" -Force
-```
-
-Install into a specific workspace (`<your-repo>\.agents\skills\skill-creator`):
-
-```powershell
-powershell -ExecutionPolicy Bypass -File "d:\Skill Antigravity\install.ps1" -Target workspace-skill -WorkspacePath "C:\path\to\your-repo" -FromArchive "d:\Skill Antigravity\dist\skill-creator.skill" -Force
-```
-
-Or simply unzip `dist\skill-creator.skill` into `<your-repo>\.agents\skills\` (or `%USERPROFILE%\.gemini\config\skills\`).
-
----
-
-## Backend Setup (for Automated Trigger Optimization & Headless Runs)
-
-All execution scripts (`run_eval.py`, `improve_description.py`, `run_loop.py`, `run_benchmark.py`, `grade_runs.py --llm-judge`) automatically detect the best available backend (`--backend auto|agy|genai`):
-
-1. **Antigravity CLI (`agy`)** *(preferred)*: Install `agy`, sign in once interactively (`agy`), or set `$env:SKILL_CREATOR_AGY_PATH = "C:\path\to\agy.exe"`.
-2. **Gemini API (`google-genai`)**:
-   ```powershell
-   pip install google-genai
-   $env:GEMINI_API_KEY = "your-api-key"
+1. Confirm plugin and backend readiness:
+   ```bash
+   agy plugin list
+   python -B skills/skill-creator/scripts/check_env.py
    ```
-
-Verify readiness anytime:
-
-```powershell
-$env:PYTHONUTF8 = "1"
-python "d:\Skill Antigravity\skills\skill-creator\scripts\check_env.py"
-```
+2. Try a prompt in Antigravity, Claude Code, or Codex:
+   > *"Create a new skill that turns weekly Git commits and Jira tickets into an executive status report, then audit and benchmark it."*
 
 ---
 
-## Quick Usage (EN / VI)
+## Phase 0–7 Workflow
 
-Once installed, invoke `/skill-creator` or just describe what you want in English or Vietnamese:
-- *"Create a skill that generates weekly engineering status reports from Jira and Git commits."*
-- *"Tạo một skill tự động viết báo cáo tuần gửi sếp, sau đó chạy benchmark và tối ưu description giúp em."*
+| Phase | Purpose | Key Outputs &amp; Gates |
+|---|---|---|
+| **0. Triage** | Route Quick Mode vs Standard/System/Improve | Harness Cost-Benefit Gate |
+| **1. Interview** | Capture triggers, I/O, invariants, edge cases (`<= 12` questions) | Bilingual EN/VI interview spec |
+| **2. Design** | Compute complexity score &amp; pick from 7 blueprints | Optional `workspace.py init-state` (`4+1` files) |
+| **3. Write** | Scaffold `SKILL.md`, pinned invariants, structured JSON errors | `quick_validate.py --strict`, `skill_audit.py` (`18` AP, `5` Sec) |
+| **4. Evaluate** | Run `with_skill` vs baseline in isolated subagents | `pass@k` &amp; `pass^3`, confident-failure scan |
+| **5. Iterate** | Inspect real outputs in HTML Eval Viewer (`feedback.json`) | Generalize fixes, re-run with `--previous-workspace` |
+| **6. Optimize** | 20-query `eval_review.html` + 60/40 holdout `run_loop.py` | Held-out trigger score (`>= 90%`) + self-reflection |
+| **7. Package** | Bump SemVer, build `.skill` archive, export to 8 tools | `CHANGELOG.md`, `<name>.skill`, multi-platform bundles |
 
-### Key Scripts
-
-```powershell
-# 1. Complexity score & scaffold
-python skills\skill-creator\scripts\complexity_score.py --steps 5 --rules 4 --branches 2 --scripts
-python skills\skill-creator\scripts\scaffold_skill.py weekly-report --blueprint basic --scope workspace --root .
-
-# 2. Validate & audit (18 anti-patterns, 5 security checks, static 7D score)
-python skills\skill-creator\scripts\quick_validate.py .agents\skills\weekly-report --strict
-python skills\skill-creator\scripts\skill_audit.py .agents\skills\weekly-report --fail-under B
-
-# 3. Evaluation workspace (plus optional 4+1 harness state), grading, pass^k benchmark, and HTML Eval Viewer
-python skills\skill-creator\scripts\workspace.py init-state weekly-report-workspace --skill-name weekly-report
-python skills\skill-creator\scripts\workspace.py new-iteration weekly-report-workspace --evals .agents\skills\weekly-report\evals\evals.json
-python skills\skill-creator\scripts\grade_runs.py weekly-report-workspace\iteration-1
-python skills\skill-creator\scripts\aggregate_benchmark.py weekly-report-workspace\iteration-1 --skill-name weekly-report
-python skills\skill-creator\eval-viewer\generate_review.py weekly-report-workspace\iteration-1 --skill-name weekly-report --benchmark weekly-report-workspace\iteration-1\benchmark.json
-
-# 4. Trigger description optimization (20 queries, 60/40 holdout, 3 runs/query, up to 5 iterations)
-python skills\skill-creator\scripts\generate_eval_review.py --eval-set weekly-report-workspace\trigger_evals.json --skill-path .agents\skills\weekly-report -o weekly-report-workspace\eval_review.html --open
-python skills\skill-creator\scripts\run_loop.py --eval-set weekly-report-workspace\trigger_evals.json --skill-path .agents\skills\weekly-report --max-iterations 5 --runs-per-query 3 --holdout 0.4 --verbose
-
-# 5. Version bump, .skill packaging & cross-platform export
-python skills\skill-creator\scripts\changelog.py .agents\skills\weekly-report --bump minor --type Added --message "Initial benchmarked release"
-python skills\skill-creator\scripts\package_skill.py .agents\skills\weekly-report --output-dir dist
-python skills\skill-creator\scripts\skill_export.py .agents\skills\weekly-report --platform all --output exports
-```
+All **19 scripts** under `skills/skill-creator/scripts/` plus `eval-viewer/generate_review.py` are documented with exact flags in [`docs/cli-reference.md`](docs/cli-reference.md).
 
 ---
 
-## Running Tests & Audit Documentation
+## Documentation Map
 
-```powershell
-$env:PYTHONUTF8 = "1"
-python -B -m unittest discover -s tests -v
-```
+| Diátaxis Quadrant | Guide | Focus |
+|---|---|---|
+| **Tutorial** | [`docs/getting-started.md`](docs/getting-started.md) | End-to-end first skill creation, benchmark &amp; packaging walkthrough |
+| **How-to** | [`docs/platforms.md`](docs/platforms.md) | Antigravity, Claude Code, Codex, `npx skills`, 8-tool export &amp; `genai` pacing |
+| **Reference** | [`docs/cli-reference.md`](docs/cli-reference.md) | Full flag reference for all 19 scripts, Eval Viewer, env vars &amp; `error_code` |
+| **Explanation &amp; Data** | [`docs/architecture.md`](docs/architecture.md) · [`docs/benchmarks/v2-vs-v3.md`](docs/benchmarks/v2-vs-v3.md) | Agent Harness architecture, Windows pipe design &amp; empirical `v2` vs `v3` data |
 
-For full engineering traceability:
-- **v3 Research & Spec**: [`docs/RESEARCH_SYNTHESIS.md`](docs/RESEARCH_SYNTHESIS.md), [`docs/SPEC_V3.md`](docs/SPEC_V3.md), and [`docs/V2_VS_V3_COMPARISON.md`](docs/V2_VS_V3_COMPARISON.md) — deep research synthesis, v3 traceability matrix, and live multi-threaded `v2` vs `v3` A/B benchmark report.
-- **v1 Audit & v2 Cross-Testing**: [`docs/V1_AUDIT.md`](docs/V1_AUDIT.md) and [`docs/CROSS_TESTING.md`](docs/CROSS_TESTING.md) — baseline audit (`V1-01`–`V1-11`) and verification matrix.
+---
 
-## License
+## License &amp; Credits
 
-Licensed under the [Apache License 2.0](LICENSE). Portions adapted from Anthropic's `skill-creator` (Apache-2.0) and Skill Creator Ultra v1.1.0 (MIT).
+Licensed under the [Apache License 2.0](LICENSE). See [`NOTICE`](NOTICE) for attributions to Anthropic's official `skill-creator` (Apache-2.0) and Skill Creator Ultra v1.1.0 (MIT).

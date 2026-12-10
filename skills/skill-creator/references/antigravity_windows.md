@@ -58,7 +58,7 @@ Key `stream-json` events (NDJSON):
   ```
 - **No `select.select` on pipes**: On Windows, `select.select()` raises `OSError` on pipe handles. `scripts/backends.py` reads subprocess `stdout` using a background daemon thread feeding a `queue.Queue`.
 - **Process tree termination**: Subprocess timeouts or early trigger matches terminate child trees with `taskkill /T /F /PID <pid>`.
-- **Spaces in paths**: Always double-quote paths like `"d:\Skill Antigravity\skills\skill-creator\scripts\quick_validate.py"`.
+- **Spaces in paths**: Always double-quote paths like `"C:\Users\dev\My Plugins\skill-creator\skills\skill-creator\scripts\quick_validate.py"`.
 - **Background Eval Viewer**: Launch `eval-viewer\generate_review.py` as a daemon task (`IsDaemon: true`) or in its own shell outside sandbox restrictions so your browser can reach `http://localhost:3117`. In headless/sandboxed setups, pass `--static <path>\review.html`.
 
 ## 6. Environment Variables & Backends

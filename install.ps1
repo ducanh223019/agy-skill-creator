@@ -43,7 +43,13 @@ function Fail-Install {
 
 function Copy-FilteredTree {
     param([string]$Source, [string]$Destination)
-    $excludeNames = @(".git", "__pycache__", "tests", "dist", "docs", ".gitignore", ".pytest_cache", "node_modules", ".context-pilot")
+    $excludeNames = @(
+        ".git", "__pycache__", "tests", "dist", "docs",
+        ".gitignore", ".gitattributes", ".pytest_cache", "node_modules", ".context-pilot",
+        ".github", ".claude-plugin", ".codex-plugin",
+        "README.vi.md", "NOTICE", "CONTRIBUTING.md", "SECURITY.md", "install.sh"
+    )
+    $excludeFiles = @("social-preview.png")
     New-Item -ItemType Directory -Force -Path $Destination | Out-Null
     $srcResolved = (Resolve-Path $Source).Path.TrimEnd('\')
     Get-ChildItem -Path $srcResolved -Recurse -Force | ForEach-Object {
@@ -52,6 +58,7 @@ function Copy-FilteredTree {
         foreach ($p in $parts) {
             if ($excludeNames -contains $p -or $p.EndsWith("-workspace")) { return }
         }
+        if ($excludeFiles -contains $_.Name) { return }
         if ($_.Name -like "*.pyc" -or $_.Name -like "*.pyo" -or $_.Name -like "*.skill") { return }
         $destPath = Join-Path $Destination $rel
         if ($_.PSIsContainer) {

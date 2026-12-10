@@ -1,0 +1,45 @@
+name: Feature Request
+description: Propose a new capability, platform adapter, audit check, or workflow improvement.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Suggest an improvement for **agy-skill-creator** (`v3.1.0`).
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Target Area
+      options:
+        - Skill Authoring / Phases 0-7
+        - Static Audit / Security Checks (AP01-AP18, SEC1-SEC5)
+        - Subagent Benchmarking & HTML Eval Viewer
+        - 60/40 Trigger Description Optimization
+        - Multi-Platform Manifests / Installers / Exports
+        - Documentation / Bilingual UX
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What workflow bottleneck or limitation are you trying to solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the desired CLI flags, behavior, or output format.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Any workarounds or alternative designs you evaluated.

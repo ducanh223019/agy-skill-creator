@@ -1,0 +1,39 @@
+{
+  "name": "skill-creator",
+  "version": "3.1.0",
+  "description": "Create, audit, benchmark, optimize, and package bilingual (EN/VI) Agent Skills with Agent Harness engineering (18 anti-patterns, 7D/security audits), pass^3 subagent benchmarking, HTML Eval Viewer, and 60/40 holdout trigger tuning.",
+  "author": {
+    "name": "Antigravity Skill Creator Contributors",
+    "url": "https://github.com/ducanh223019/agy-skill-creator"
+  },
+  "homepage": "https://github.com/ducanh223019/agy-skill-creator",
+  "repository": "https://github.com/ducanh223019/agy-skill-creator",
+  "license": "Apache-2.0",
+  "keywords": [
+    "antigravity",
+    "skill-creator",
+    "agent-skills",
+    "benchmarking",
+    "evaluation",
+    "windows",
+    "bilingual"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Antigravity Skill Creator",
+    "shortDescription": "Bilingual (EN/VI) Agent Skill authoring, 7D/security auditing, pass^3 benchmarking, and 60/40 trigger tuning.",
+    "developerName": "Antigravity Skill Creator Contributors",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/ducanh223019/agy-skill-creator",
+    "defaultPrompt": [
+      "Create a new Antigravity skill from my recurring workflow",
+      "Tạo một skill mới cho Antigravity và chạy benchmark kiểm thử",
+      "Audit, benchmark (pass^3), and optimize my skill's trigger description"
+    ],
+    "brandColor": "#D97757"
+  }
+}

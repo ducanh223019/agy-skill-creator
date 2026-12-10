@@ -1,0 +1,80 @@
+name: Bug Report
+description: Report a bug in Antigravity Skill Creator scripts, manifests, installers, or Eval Viewer.
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting an issue with **agy-skill-creator** (`v3.1.0`).
+        Please redact any API keys (`GEMINI_API_KEY`, tokens) or private paths before submitting.
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Operating System & Host Platform
+      options:
+        - Windows (Antigravity)
+        - Windows (Claude Code / Codex)
+        - macOS (Antigravity / Claude Code / Codex)
+        - Linux (Antigravity / Claude Code / Codex)
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: backend
+    attributes:
+      label: Execution Backend
+      options:
+        - Antigravity CLI (agy)
+        - Google GenAI SDK (google-genai)
+        - CLI Script Only (quick_validate / skill_audit / package_skill / etc.)
+        - Installer (install.ps1 / install.sh / npx skills)
+    validations:
+      required: true
+
+  - type: input
+    id: versions
+    attributes:
+      label: Plugin Version & Python Version
+      description: Output of `python --version` and `plugin.json` version (e.g. `v3.1.0`, `Python 3.12.4`).
+      placeholder: "v3.1.0 / Python 3.12"
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      description: Exact commands run and minimal steps to reproduce the failure.
+      placeholder: |
+        1. Run `python -B skills/skill-creator/scripts/check_env.py --json`
+        2. Observe error...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected vs. Actual Behavior
+      description: What you expected to happen and what actually happened (include JSON `error_code` if present).
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Command Output / Logs
+      render: text
+      description: Paste relevant stdout/stderr (with secrets removed).
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Pre-submission Checks
+      options:
+        - label: I confirmed no API keys, tokens, or personal secrets are included in this report.
+          required: true
+        - label: I checked existing issues and discussions on ducanh223019/agy-skill-creator.
+          required: true

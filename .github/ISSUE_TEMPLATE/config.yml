@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions & Community Discussions
+    url: https://github.com/ducanh223019/agy-skill-creator/discussions
+    about: Ask questions, share skills, or discuss workflows with maintainers and users.
+  - name: Security Policy & Private Vulnerability Reporting
+    url: https://github.com/ducanh223019/agy-skill-creator/security/policy
+    about: Report security vulnerabilities privately instead of opening a public issue.

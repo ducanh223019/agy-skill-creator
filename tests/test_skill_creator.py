@@ -1,14 +1,15 @@
-"""Comprehensive Windows test suite for Antigravity skill-creator.
+"""Comprehensive cross-platform (Windows & POSIX) test suite for Antigravity skill-creator.
 
 Covers:
   1. Static integrity: no select.select, no .claude/commands/, SKILL.md limits & audit
   2. Guided creation tools: complexity_score, scaffold_skill, skill_audit, changelog, skill_export
-  3. Backend detection diagnostics + real Windows pipe subprocess test with fake agy .cmd shim
+  3. Backend detection diagnostics + real subprocess pipe test with fake agy shim
   4. Mocked google-genai backend tests
   5. End-to-end with_skill vs without_skill benchmarking, 7D/security grading,
      aggregate_benchmark variance/stddev, eval-viewer HTTP & --static + --previous-workspace + feedback.json
   6. 20-query, 3-runs/query, 60/40 holdout run_loop.py + run_eval.py + improve_description.py + eval_review.html
-  7. Packaging (.skill archive) & fresh-install verification into .agents/skills/ and .gemini/config/plugins/
+  7. Packaging (.skill archive) & fresh-install verification via install.ps1 / install.sh
+  8. Multi-platform manifests, licensing, visual assets, Diátaxis docs, CI/CD, and repo hygiene
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -25,6 +27,7 @@ import threading
 import time
 import unittest
 import urllib.request
+import xml.etree.ElementTree as ET
 import zipfile
 from functools import partial
 from http.server import HTTPServer
@@ -1283,11 +1286,9 @@ class TestCLISubprocessAndInstaller(unittest.TestCase):
             self.assertIn("clean-pkg/SKILL.md", names)
             self.assertFalse(any("/docs/" in n or "/tests/" in n or n.endswith(".gitignore") or "-workspace/" in n for n in names))
 
-    @unittest.skipUnless(os.name == "nt", "Windows PowerShell installer test")
+    @unittest.skipUnless(sys.platform == "win32", "Windows PowerShell installer test")
     def test_install_ps1_force_archive_validation_and_demolab_parity(self):
         installer = REPO_ROOT / "install.ps1"
-        archive = REPO_ROOT / "dist" / "skill-creator.skill"
-        self.assertTrue(archive.exists(), "dist/skill-creator.skill must exist before running installer tests")
 
         def run_ps(*args: str) -> subprocess.CompletedProcess:
             return subprocess.run(
@@ -1297,6 +1298,8 @@ class TestCLISubprocessAndInstaller(unittest.TestCase):
 
         with tempfile.TemporaryDirectory(prefix="skc-inst-") as tmp:
             root = Path(tmp)
+            archive = Path(package_skill.package_skill(SKILL_DIR, output_dir=root / "dist")["archive"])
+            self.assertTrue(archive.exists(), "Temp packaged .skill archive must exist")
             home_dir = root / "home"
             ws_dir = root / "ws"
             home_dir.mkdir()
@@ -1307,7 +1310,7 @@ class TestCLISubprocessAndInstaller(unittest.TestCase):
             self.assertNotEqual(p_bad_arch.returncode, 0)
             self.assertIn("FromArchive", p_bad_arch.stderr)
 
-            # 2. Fresh -Target plugin install succeeds and matches demolab clean layout
+            # 2. Fresh -Target plugin install succeeds and matches clean plugin layout
             p_plug = run_ps("-Target", "plugin", "-HomeOverride", str(home_dir))
             self.assertEqual(p_plug.returncode, 0, p_plug.stderr + p_plug.stdout)
             plug_dest = home_dir / ".gemini" / "config" / "plugins" / "skill-creator"
@@ -1316,7 +1319,13 @@ class TestCLISubprocessAndInstaller(unittest.TestCase):
             self.assertTrue((plug_dest / "README.md").exists())
             self.assertTrue((plug_dest / "LICENSE").exists())
             self.assertTrue((plug_dest / "skills" / "skill-creator" / "SKILL.md").exists())
-            for excluded in ("docs", ".gitignore", "tests", "dist", "__pycache__", ".pytest_cache"):
+            self.assertTrue((plug_dest / "assets" / "logo.svg").exists())
+            self.assertTrue((plug_dest / "assets" / "eval-viewer-preview.png").exists())
+            for excluded in (
+                "docs", ".gitignore", ".gitattributes", "tests", "dist", "__pycache__", ".pytest_cache",
+                ".github", ".claude-plugin", ".codex-plugin", "README.vi.md", "NOTICE",
+                "CONTRIBUTING.md", "SECURITY.md", "install.sh", "assets/social-preview.png",
+            ):
                 self.assertFalse((plug_dest / excluded).exists(), f"Unexpected excluded path in plugin install: {excluded}")
 
             # 3. Re-running -Target plugin without -Force refuses overwrite
@@ -1358,6 +1367,73 @@ class TestCLISubprocessAndInstaller(unittest.TestCase):
             self.assertEqual(
                 run_ps("-Target", "workspace-skill", "-WorkspacePath", str(ws_dir), "-FromArchive", str(archive), "-Force").returncode, 0
             )
+
+    @unittest.skipUnless(sys.platform != "win32", "POSIX bash installer test")
+    def test_install_sh_force_archive_validation_and_exclusions(self):
+        installer = REPO_ROOT / "install.sh"
+        self.assertTrue(installer.exists(), "install.sh must exist at repository root")
+
+        def run_sh(*args: str) -> subprocess.CompletedProcess:
+            return subprocess.run(
+                ["bash", str(installer), *args],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, check=False,
+            )
+
+        with tempfile.TemporaryDirectory(prefix="skc-inst-sh-") as tmp:
+            root = Path(tmp)
+            archive = Path(package_skill.package_skill(SKILL_DIR, output_dir=root / "dist")["archive"])
+            self.assertTrue(archive.exists(), "Temp packaged .skill archive must exist")
+            home_dir = root / "home"
+            ws_dir = root / "ws"
+            home_dir.mkdir()
+            ws_dir.mkdir()
+
+            # 1. --from-archive rejected when --target plugin
+            p_bad_arch = run_sh("--target", "plugin", "--from-archive", str(archive), "--home-override", str(home_dir))
+            self.assertNotEqual(p_bad_arch.returncode, 0)
+
+            # 2. Fresh --target plugin install succeeds with exclusion parity
+            p_plug = run_sh("--target", "plugin", "--home-override", str(home_dir))
+            self.assertEqual(p_plug.returncode, 0, p_plug.stderr + p_plug.stdout)
+            plug_dest = home_dir / ".gemini" / "config" / "plugins" / "skill-creator"
+            self.assertTrue((plug_dest / "plugin.json").exists())
+            self.assertEqual(read_json(plug_dest / "plugin.json")["version"], "3.1.0")
+            self.assertTrue((plug_dest / "README.md").exists())
+            self.assertTrue((plug_dest / "LICENSE").exists())
+            self.assertTrue((plug_dest / "skills" / "skill-creator" / "SKILL.md").exists())
+            self.assertTrue((plug_dest / "assets" / "logo.svg").exists())
+            self.assertTrue((plug_dest / "assets" / "eval-viewer-preview.png").exists())
+            for excluded in (
+                "docs", ".gitignore", ".gitattributes", "tests", "dist", "__pycache__", ".pytest_cache",
+                ".github", ".claude-plugin", ".codex-plugin", "README.vi.md", "NOTICE",
+                "CONTRIBUTING.md", "SECURITY.md", "install.sh", "assets/social-preview.png",
+            ):
+                self.assertFalse((plug_dest / excluded).exists(), f"Unexpected excluded path in plugin install: {excluded}")
+
+            # 3. Re-running --target plugin without --force refuses overwrite
+            p_plug_noforce = run_sh("--target", "plugin", "--home-override", str(home_dir))
+            self.assertNotEqual(p_plug_noforce.returncode, 0)
+
+            # 4. Re-running --target plugin with --force succeeds
+            p_plug_force = run_sh("--target", "plugin", "--home-override", str(home_dir), "--force")
+            self.assertEqual(p_plug_force.returncode, 0, p_plug_force.stderr + p_plug_force.stdout)
+
+            # 5. --target workspace-skill --from-archive + --force behavior + post-install validation
+            p_ws = run_sh("--target", "workspace-skill", "--workspace", str(ws_dir), "--from-archive", str(archive))
+            self.assertEqual(p_ws.returncode, 0, p_ws.stderr + p_ws.stdout)
+            ws_skill = ws_dir / ".agents" / "skills" / "skill-creator"
+            self.assertTrue((ws_skill / "SKILL.md").exists())
+            self.assertNotEqual(
+                run_sh("--target", "workspace-skill", "--workspace", str(ws_dir), "--from-archive", str(archive)).returncode, 0
+            )
+            self.assertEqual(
+                run_sh("--target", "workspace-skill", "--workspace", str(ws_dir), "--from-archive", str(archive), "--force").returncode, 0
+            )
+
+            p_qv = _run_py_cli(ws_skill / "scripts" / "quick_validate.py", [str(ws_skill), "--json"])
+            self.assertEqual(p_qv.returncode, 0, p_qv.stderr)
+            p_aud = _run_py_cli(ws_skill / "scripts" / "skill_audit.py", [str(ws_skill), "--fail-under", "A", "--json"])
+            self.assertEqual(p_aud.returncode, 0, p_aud.stderr)
 
 
 class TestV3HarnessAndReliabilityUpgrades(unittest.TestCase):
@@ -1596,6 +1672,233 @@ class TestV3HarnessAndReliabilityUpgrades(unittest.TestCase):
         self.assertIn("error_code", read_text(SKILL_DIR / "phases" / "phase4_evaluate.md"))
         self.assertIn("error_code", read_text(SKILL_DIR / "agents" / "grader.md"))
         self.assertIn("error_code", read_text(SKILL_DIR / "vi" / "quy_trinh.md"))
+
+
+class TestMultiPlatformAndRepoHygiene(unittest.TestCase):
+    """Verify OSS readiness, multi-platform manifests, visual assets, Diátaxis docs, CI/CD, and hygiene."""
+
+    def test_license_and_notice_compliance(self):
+        license_path = REPO_ROOT / "LICENSE"
+        notice_path = REPO_ROOT / "NOTICE"
+        self.assertTrue(license_path.exists(), "Root LICENSE must exist")
+        self.assertTrue(notice_path.exists(), "Root NOTICE must exist")
+
+        lic = read_text(license_path)
+        self.assertIn("Apache License", lic)
+        self.assertIn("Version 2.0, January 2004", lic)
+        self.assertIn("TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION", lic)
+        self.assertIn("END OF TERMS AND CONDITIONS", lic)
+        self.assertIn("APPENDIX: How to apply the Apache License to your work", lic)
+        self.assertNotIn("THIRD-PARTY ATTRIBUTIONS", lic)
+        self.assertNotIn("\n---\n", lic.replace("\r\n", "\n"))
+
+        notice = read_text(notice_path)
+        self.assertIn("Anthropic", notice)
+        self.assertIn("Skill Creator Ultra", notice)
+
+    def test_multi_platform_manifests(self):
+        # 1. Root plugin.json (Antigravity schema)
+        plug = read_json(REPO_ROOT / "plugin.json")
+        allowed_keys = {
+            "name", "displayName", "version", "description", "author",
+            "homepage", "repository", "logo", "suggestedPrompts",
+        }
+        self.assertTrue(set(plug.keys()).issubset(allowed_keys), f"Disallowed keys in plugin.json: {set(plug.keys()) - allowed_keys}")
+        self.assertNotIn("license", plug)
+        self.assertNotIn("keywords", plug)
+        self.assertEqual(plug["version"], "3.1.0")
+        self.assertEqual(plug["logo"], "assets/logo.svg")
+        self.assertIn("agy-skill-creator", plug["homepage"])
+        self.assertIn("agy-skill-creator", plug["repository"])
+        prompts = plug.get("suggestedPrompts", [])
+        self.assertIsInstance(prompts, list)
+        self.assertGreaterEqual(len(prompts), 1)
+        self.assertLessEqual(len(prompts), 3)
+
+        # 2. Claude Code plugin.json & marketplace.json
+        claude_plug = read_json(REPO_ROOT / ".claude-plugin" / "plugin.json")
+        self.assertEqual(claude_plug["version"], "3.1.0")
+        self.assertEqual(claude_plug["name"], "skill-creator")
+        self.assertEqual(claude_plug["license"], "Apache-2.0")
+
+        claude_mkt = read_json(REPO_ROOT / ".claude-plugin" / "marketplace.json")
+        self.assertIsInstance(claude_mkt.get("plugins"), list)
+        self.assertGreaterEqual(len(claude_mkt["plugins"]), 1)
+        self.assertEqual(claude_mkt["plugins"][0]["source"], "./")
+        self.assertEqual(claude_mkt["plugins"][0]["version"], "3.1.0")
+
+        # 3. Codex plugin.json
+        codex_plug = read_json(REPO_ROOT / ".codex-plugin" / "plugin.json")
+        self.assertEqual(codex_plug["version"], "3.1.0")
+        self.assertEqual(codex_plug["skills"], "./skills/")
+        self.assertIsInstance(codex_plug.get("interface"), dict)
+
+    def test_visual_assets_valid_and_within_budget(self):
+        logo_path = REPO_ROOT / "assets" / "logo.svg"
+        self.assertTrue(logo_path.exists(), "assets/logo.svg must exist")
+        svg_root = ET.fromstring(read_text(logo_path))
+        self.assertTrue(svg_root.tag.endswith("svg"), f"Unexpected root SVG tag: {svg_root.tag}")
+
+        def _parse_dim(val: str | None) -> float | None:
+            if not val:
+                return None
+            m = re.match(r"^\s*([0-9]+(?:\.[0-9]+)?)", val)
+            return float(m.group(1)) if m else None
+
+        w = _parse_dim(svg_root.attrib.get("width"))
+        h = _parse_dim(svg_root.attrib.get("height"))
+        if w is not None and h is not None:
+            self.assertEqual(w, h)
+            self.assertGreaterEqual(w, 128)
+        vb = svg_root.attrib.get("viewBox", "")
+        if vb:
+            parts = [float(x) for x in re.split(r"[\s,]+", vb.strip()) if x]
+            self.assertEqual(len(parts), 4)
+            self.assertEqual(parts[2], parts[3])
+            self.assertGreaterEqual(parts[2], 128)
+        self.assertTrue((w is not None and h is not None) or bool(vb), "SVG must specify square dimensions or viewBox")
+
+        def _read_png_ihdr(path: Path) -> tuple[int, int, int]:
+            self.assertTrue(path.exists(), f"Missing PNG asset: {path}")
+            raw = path.read_bytes()
+            self.assertLess(len(raw), 1_000_000, f"PNG exceeds 1 MB: {path} ({len(raw)} bytes)")
+            self.assertGreater(len(raw), 24, f"PNG too small: {path}")
+            self.assertEqual(raw[:8], b"\x89PNG\r\n\x1a\n", f"Invalid PNG signature: {path}")
+            self.assertEqual(raw[12:16], b"IHDR", f"Missing IHDR chunk: {path}")
+            pw, ph = struct.unpack(">II", raw[16:24])
+            return pw, ph, len(raw)
+
+        ev_w, ev_h, _ = _read_png_ihdr(REPO_ROOT / "assets" / "eval-viewer-preview.png")
+        self.assertGreater(ev_w, 0)
+        self.assertGreater(ev_h, 0)
+
+        sp_w, sp_h, _ = _read_png_ihdr(REPO_ROOT / "assets" / "social-preview.png")
+        self.assertEqual((sp_w, sp_h), (1280, 640))
+
+    def test_bilingual_readmes_changelog_and_diataxis_docs(self):
+        en_readme = REPO_ROOT / "README.md"
+        vi_readme = REPO_ROOT / "README.vi.md"
+        self.assertTrue(en_readme.exists(), "Root README.md must exist")
+        self.assertTrue(vi_readme.exists(), "Root README.vi.md must exist")
+
+        en_lines = read_text(en_readme).splitlines()
+        vi_lines = read_text(vi_readme).splitlines()
+        self.assertTrue(en_lines and "README.vi.md" in en_lines[0], "README.md line 1 must link to README.vi.md")
+        self.assertTrue(vi_lines and "README.md" in vi_lines[0], "README.vi.md line 1 must link to README.md")
+
+        for label, lines in (("README.md", en_lines), ("README.vi.md", vi_lines)):
+            for idx, line in enumerate(lines):
+                if "</summary>" in line:
+                    self.assertTrue(
+                        idx + 1 < len(lines) and lines[idx + 1].strip() == "",
+                        f"{label}:{idx + 1} missing blank line after </summary>",
+                    )
+                if "</details>" in line:
+                    self.assertTrue(
+                        idx - 1 >= 0 and lines[idx - 1].strip() == "",
+                        f"{label}:{idx + 1} missing blank line before </details>",
+                    )
+
+        root_cl = REPO_ROOT / "CHANGELOG.md"
+        self.assertTrue(root_cl.exists(), "Root CHANGELOG.md must exist")
+        self.assertIn("[3.1.0]", read_text(root_cl))
+        self.assertFalse((SKILL_DIR / "CHANGELOG.md").exists(), "Legacy skills/skill-creator/CHANGELOG.md must be deleted")
+
+        docs_dir = REPO_ROOT / "docs"
+        self.assertTrue(docs_dir.is_dir(), "docs/ directory must exist")
+        actual_docs = {p.relative_to(docs_dir).as_posix() for p in docs_dir.rglob("*") if p.is_file()}
+        expected_docs = {
+            "getting-started.md",
+            "platforms.md",
+            "cli-reference.md",
+            "architecture.md",
+            "benchmarks/v2-vs-v3.md",
+        }
+        self.assertEqual(actual_docs, expected_docs, f"Unexpected docs/ layout: {sorted(actual_docs)}")
+
+    def test_no_hardcoded_local_paths_or_legacy_repo_slug(self):
+        skip_dirs = {
+            ".git", ".context-pilot", "exports", ".venv", "venv",
+            "dist", "node_modules", "__pycache__", ".pytest_cache",
+        }
+        check_exts = {".md", ".json", ".ps1", ".sh", ".yml", ".yaml"}
+        forbidden_path_bs = ("d:" + "\\skill antigravity").lower()
+        forbidden_path_fs = ("d:" + "/skill antigravity").lower()
+        forbidden_slug = ("skill_" + "skill-creator").lower()
+
+        offenders: list[str] = []
+        for dirpath, dirnames, filenames in os.walk(REPO_ROOT):
+            dirnames[:] = [
+                d for d in dirnames
+                if d not in skip_dirs and not d.endswith("-workspace")
+            ]
+            cur_dir = Path(dirpath)
+            rel_dir = cur_dir.relative_to(REPO_ROOT)
+            in_skills = bool(rel_dir.parts and rel_dir.parts[0] == "skills")
+            for fname in filenames:
+                fpath = cur_dir / fname
+                ext = fpath.suffix.lower()
+                if ext in check_exts or (in_skills and ext == ".py"):
+                    text_l = read_text(fpath).lower()
+                    if forbidden_path_bs in text_l or forbidden_path_fs in text_l or forbidden_slug in text_l:
+                        offenders.append(fpath.relative_to(REPO_ROOT).as_posix())
+
+        self.assertEqual(offenders, [], f"Found hardcoded local path or legacy slug in: {offenders}")
+
+    def test_ci_release_workflows_install_sh_and_gitignore(self):
+        ci_path = REPO_ROOT / ".github" / "workflows" / "ci.yml"
+        rel_path = REPO_ROOT / ".github" / "workflows" / "release.yml"
+        self.assertTrue(ci_path.exists(), ".github/workflows/ci.yml must exist")
+        self.assertTrue(rel_path.exists(), ".github/workflows/release.yml must exist")
+
+        ci_text = read_text(ci_path)
+        rel_text = read_text(rel_path)
+
+        self.assertRegex(ci_text, r"(?m)^permissions:\s*\n\s*contents:\s*read\b")
+        self.assertIn("fail-fast: false", ci_text)
+        self.assertIn("windows-latest", ci_text)
+        self.assertIn("ubuntu-latest", ci_text)
+        self.assertIn("3.10", ci_text)
+        self.assertIn("3.12", ci_text)
+
+        self.assertRegex(rel_text, r"(?m)^permissions:\s*\n\s*contents:\s*read\b")
+        self.assertIn("SHA256SUMS.txt", rel_text)
+        self.assertIn("package_skill.py", rel_text)
+
+        if importlib.util.find_spec("yaml") is not None:
+            import yaml  # type: ignore
+
+            ci_data = yaml.safe_load(ci_text)
+            self.assertEqual(ci_data["permissions"]["contents"], "read")
+            rel_data = yaml.safe_load(rel_text)
+            self.assertEqual(rel_data["permissions"]["contents"], "read")
+            for tmpl in (
+                REPO_ROOT / ".github" / "ISSUE_TEMPLATE" / "bug_report.yml",
+                REPO_ROOT / ".github" / "ISSUE_TEMPLATE" / "feature_request.yml",
+                REPO_ROOT / ".github" / "ISSUE_TEMPLATE" / "config.yml",
+            ):
+                if tmpl.exists():
+                    self.assertIsInstance(yaml.safe_load(read_text(tmpl)), dict, f"Invalid YAML in {tmpl.name}")
+
+        install_sh = REPO_ROOT / "install.sh"
+        self.assertTrue(install_sh.exists(), "install.sh must exist")
+        sh_bytes = install_sh.read_bytes()
+        self.assertNotIn(b"\r\n", sh_bytes, "install.sh must use LF line endings")
+        sh_text = sh_bytes.decode("utf-8")
+        self.assertTrue(sh_text.startswith("#!/usr/bin/env bash"), "install.sh must start with #!/usr/bin/env bash")
+        self.assertIn("set -euo pipefail", sh_text)
+
+        gitignore = REPO_ROOT / ".gitignore"
+        self.assertTrue(gitignore.exists(), ".gitignore must exist")
+        gi_lines = {ln.strip() for ln in read_text(gitignore).splitlines() if ln.strip() and not ln.strip().startswith("#")}
+        for pattern in ("dist/", "*.skill", "*handoff*.md", "__pycache__/", ".context-pilot/"):
+            self.assertIn(pattern, gi_lines, f".gitignore missing required ignore pattern: {pattern}")
+
+        gitattr = REPO_ROOT / ".gitattributes"
+        self.assertTrue(gitattr.exists(), ".gitattributes must exist")
+        ga_text = read_text(gitattr)
+        self.assertIn("*.sh text eol=lf", ga_text)
+        self.assertIn("*.ps1 text eol=crlf", ga_text)
 
 
 if __name__ == "__main__":

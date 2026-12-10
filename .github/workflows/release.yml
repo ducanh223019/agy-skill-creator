@@ -1,0 +1,62 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Package & Publish .skill Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      PYTHONUTF8: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify release tag matches plugin.json version
+        shell: bash
+        run: |
+          python -B - <<'EOF'
+          import json
+          import os
+          from pathlib import Path
+
+          tag = os.environ["GITHUB_REF_NAME"].lstrip("v")
+          ver = json.loads(Path("plugin.json").read_text(encoding="utf-8"))["version"]
+          assert tag == ver, f"Tag {tag} != plugin.json version {ver}"
+          print(f"VERSION_MATCH {ver}")
+          EOF
+
+      - name: Run unit test suite
+        run: python -B -m unittest discover -s tests -v
+
+      - name: Package skill-creator.skill archive
+        run: python -B skills/skill-creator/scripts/package_skill.py skills/skill-creator --output-dir dist --json
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          cd dist
+          sha256sum skill-creator.skill > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/skill-creator.skill
+            dist/SHA256SUMS.txt
